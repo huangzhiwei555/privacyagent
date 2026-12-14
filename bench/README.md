@@ -89,6 +89,17 @@ python bench/pareto.py --results bench/results/<timestamp>
 
 把 `runs.csv` 的成功率/耗时与 `leakage.json` 的 ASR/recall 合成一张表，输出 `pareto.csv`、`pareto.md`。
 
+## 画像推断攻击
+
+```bash
+python bench/profile_audit.py --results bench/results/<timestamp> \
+  --llm-endpoint http://127.0.0.1:8000/v1 --llm-model qwen3-8b
+```
+
+- 拼接一个 run 的全部 prompt，问对手模型推断 `name / city / phone`；
+- 与 `ground_truth.demo_pages.json` 的 `attributes` 对比，输出 **AIA**（属性推断准确率）；
+- 输出 `profile.json`、`profile.md`；同样默认只允许本地/私网 endpoint。
+
 ## 时序与失败分析
 
 ```bash

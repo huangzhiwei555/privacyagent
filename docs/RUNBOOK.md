@@ -143,7 +143,7 @@ python bench/run.py --all --repeat 20 --baseline on --label baseline
 - `--coordinate-space auto|pixel|normalized_1000`：覆盖坐标解释（会写进当前模型配置）。
 - 结果：`bench/results/<timestamp>/runs.csv`、`summary.md`、每个 run 的 session 归档。
 - `runs.csv` 会带 `device_model / android_version / git_commit`，用于复现。
-- 审计与汇总：`bench/leakage_audit.py`、`bench/pareto.py`（见 `bench/README.md`）。
+- 审计与汇总：`bench/leakage_audit.py`（抽取/ASR）、`bench/profile_audit.py`（画像/AIA）、`bench/analyze.py`（时序）、`bench/pareto.py`（隐私-效用）；用法见 `bench/README.md`。
 - 前提：debug 包 + adb + 设备已授权。
 
 App 端入口（仅 debug 生效）：

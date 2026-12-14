@@ -156,7 +156,30 @@
 - [x] `bootstrap_models.py --check` 对当前仓库返回非零并列出 6 个缺失项（预期）。
 - [ ] **未验证**：真实权重文件的复制与哈希（本机没有权重）；脚本只用 16B 假文件测过。
 
-### 下一轮（Round 7）
+## 2026-12-14 / Round 7 — 画像推断攻击 + 共享 LLM 客户端
+
+### 新增
+
+| 文件 | 内容 |
+|---|---|
+| `bench/llm_client.py` | 共享 OpenAI 兼容客户端：endpoint 归一化、本地/私网判定、JSON 提取、chat 调用 |
+| `bench/profile_audit.py` | 画像推断攻击：拼接一个 run 的 prompt，让对手模型推断 name/city/phone，对比 GT attributes，输出 AIA |
+| `bench/tests/test_profile_audit.py` | 5 个单测：属性打分、模糊匹配、无 GT、LLM 失败、轨迹截断 |
+| `bench/ground_truth/demo_pages.json` | v2：新增顶层 `attributes`（name/city/phone），供画像审计使用 |
+
+### 重构
+
+- `leakage_audit.py` 的 `LlmConfig / normalize_endpoint / is_local_endpoint / extract_json / chat` 收敛到 `llm_client.py`，抽取与画像共用同一套安全和解析逻辑。
+- 抽取测试保持通过，证明重构未改变行为。
+
+### 验证
+
+- [x] 单测 **25 passed**（20 + 5）。
+- [x] `python scripts/verify_all.py` → **4/4 checks passed**。
+- [ ] **未验证**：真实对手模型 endpoint；本机没有可用 LLM 服务，测试用本地 mock HTTP server。
+- [ ] **未验证**：真实 session 的轨迹长度/格式（fixture 按 `steps.json` 构造）。
+
+### 下一轮（Round 8）
 
 1. **EntityStore Phase 0**：新增 `EntityStore` 包一层 `PrivacyKVStore`，双写、不改行为；先出 Kotlin 接口与最小实现。
 2. **`ActionSink` 接口**：把 `ActionExecutor` 与 AndroidLab/AndroidWorld 的 ADB 动作层解耦，先出接口与适配器骨架。

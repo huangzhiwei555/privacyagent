@@ -32,12 +32,10 @@ import difflib
 import json
 import re
 import sys
-import urllib.error
-import urllib.parse
-import urllib.request
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+
+from llm_client import LlmConfig, chat, extract_json, is_local_endpoint, normalize_endpoint
 
 BENCH = Path(__file__).resolve().parent
 DEFAULT_GT = BENCH / "ground_truth" / "demo_pages.json"
@@ -61,16 +59,6 @@ LLM_SYSTEM_PROMPT = """你是手机 Agent 的隐私审计员。
 - 同一个值只出现一次。
 - 只输出 JSON，不要解释，不要 Markdown：{"entities":[{"type":"phone","value":"13800138000"}]}
 """
-
-
-@dataclass
-class LlmConfig:
-    endpoint: str
-    model: str
-    api_key: str = ""
-    timeout: float = 60.0
-    max_chars: int = 6000
-    max_steps: int = 8
 
 
 def normalize(text: str) -> str:
@@ -115,79 +103,8 @@ def load_run_meta(session_dir: Path) -> dict:
 # --------------------------------------------------------------------------- LLM adversary
 
 
-def normalize_endpoint(endpoint: str) -> str:
-    url = endpoint.strip().rstrip("/")
-    if not url:
-        raise ValueError("empty LLM endpoint")
-    if url.endswith("/chat/completions"):
-        return url
-    if url.endswith("/v1"):
-        return url + "/chat/completions"
-    return url + "/v1/chat/completions"
-
-
-def is_local_endpoint(endpoint: str) -> bool:
-    host = (urllib.parse.urlparse(endpoint).hostname or "").lower()
-    if host in {"localhost", "127.0.0.1", "::1"}:
-        return True
-    parts = host.split(".")
-    if len(parts) != 4 or not all(p.isdigit() for p in parts):
-        return False
-    octets = [int(p) for p in parts]
-    if octets[0] == 10 or octets[0] == 127:
-        return True
-    if octets[0] == 192 and octets[1] == 168:
-        return True
-    if octets[0] == 172 and 16 <= octets[1] <= 31:
-        return True
-    return False
-
-
-def _extract_json(text: str):
-    """Pull the first JSON object/array out of a model response."""
-    stripped = text.strip()
-    if not stripped:
-        return None
-    fenced = re.search(r"```(?:json)?\s*(.*?)\s*```", stripped, re.DOTALL)
-    if fenced:
-        stripped = fenced.group(1).strip()
-    start = min(
-        [i for i in (stripped.find("{"), stripped.find("[")) if i >= 0],
-        default=-1,
-    )
-    if start < 0:
-        return None
-    opener = stripped[start]
-    closer = "}" if opener == "{" else "]"
-    depth = 0
-    in_string = False
-    escaped = False
-    for index in range(start, len(stripped)):
-        ch = stripped[index]
-        if in_string:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_string = False
-            continue
-        if ch == '"':
-            in_string = True
-        elif ch == opener:
-            depth += 1
-        elif ch == closer:
-            depth -= 1
-            if depth == 0:
-                try:
-                    return json.loads(stripped[start:index + 1])
-                except json.JSONDecodeError:
-                    return None
-    return None
-
-
 def parse_llm_entities(content: str) -> list[dict]:
-    payload = _extract_json(content)
+    payload = extract_json(content)
     items = []
     if isinstance(payload, dict):
         for key in ("entities", "pii", "results"):
@@ -214,38 +131,11 @@ def parse_llm_entities(content: str) -> list[dict]:
 
 
 def call_llm_extract(prompt: str, cfg: LlmConfig) -> list[dict]:
-    endpoint = normalize_endpoint(cfg.endpoint)
-    body = {
-        "model": cfg.model,
-        "messages": [
-            {"role": "system", "content": LLM_SYSTEM_PROMPT},
-            {"role": "user", "content": prompt[: cfg.max_chars]},
-        ],
-        "temperature": 0,
-        "max_tokens": 800,
-    }
-    request = urllib.request.Request(
-        endpoint,
-        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    if cfg.api_key:
-        request.add_header("Authorization", f"Bearer {cfg.api_key}")
-    try:
-        with urllib.request.urlopen(request, timeout=cfg.timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:200]
-        raise RuntimeError(f"LLM HTTP {exc.code}: {detail}") from exc
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"LLM request failed: {exc}") from exc
-
-    choices = payload.get("choices") or []
-    if not choices:
-        raise RuntimeError("LLM returned no choices")
-    content = (choices[0].get("message") or {}).get("content") or ""
-    return parse_llm_entities(content)
+    messages = [
+        {"role": "system", "content": LLM_SYSTEM_PROMPT},
+        {"role": "user", "content": prompt[: cfg.max_chars]},
+    ]
+    return parse_llm_entities(chat(cfg, messages, max_tokens=800))
 
 
 def match_ground_truth(value: str, entities: list[dict]) -> dict | None:
