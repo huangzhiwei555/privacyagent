@@ -12,6 +12,7 @@ captures/
 
 # 大模型权重（不入库，按 docs/RUNBOOK.md 放置）
 app/src/main/assets/HaS_Text_0209_0.6B_Q4/*.gguf
+app/src/main/assets/HaS_Text_0209_0.6B_Q4/*.part
 app/src/main/assets/has_image_onnx/*.onnx
 app/src/main/assets/ppocr_lite/models/*.nb
 app/src/main/jniLibs/

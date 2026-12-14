@@ -333,6 +333,34 @@ BUILD SUCCESSFUL in 3m 14s
 3. **ADB ActionSink 骨架**：为 AndroidLab/AndroidWorld 准备适配器接口实现。
 4. **权重 + 真机**：资产到位后做五级冒烟与首次 bench。
 
+## 2026-12-14 / Round 12 — HaS 权重实际下载 + 下载器
+
+### 新增
+
+| 文件 | 内容 |
+|---|---|
+| `scripts/fetch_models.py` | ModelScope 下载：断点续传、大小校验、SHA-256、manifest；`--only` / `--dry-run` / `--force` |
+| `models_download_manifest.json` | 实际下载文件的路径/大小/SHA-256 |
+
+### 下载结果
+
+- `HaS_Text_0209_0.6B_Q4_K_M.gguf`：378.3 MB，sha256 `f23a575154489bb4...`，已放入 assets；
+- `sensitive_seg_best.pt`：119.0 MB，sha256 `895718bd731c3f06...`，放在 `tools/models/HaS_Image_0209_FP32/`；
+- `scripts/check_assets.py`：**4/9 ready**（GGUF 已就位，ONNX/PP-OCR 仍缺）。
+
+### 说明
+
+- `.pt` 需 `pip install ultralytics` 后运行 `scripts/convert_has_image.py` 得到 ONNX；
+- PP-OCRv5 的 `.nb` 与 `libppocr_demo.so` 仍需从 PaddleOCR Lite demo 获取；
+- 权重文件被 `.gitignore` 排除，`models_download_manifest.json` 入库用于复现。
+
+### 下一轮（Round 13）
+
+1. **ONNX 转换**：安装 ultralytics，导出 `sensitive_seg_best.onnx`。
+2. **PP-OCR 资产**：找 `PP-OCRv5_mobile_*.nb` 与 `libppocr_demo.so`。
+3. **真机 smoke**：有设备后跑五级冒烟与 bench。
+4. **EntityStore/ActionSink 收尾**：EntityStore 开关入口、ADB ActionSink 骨架。
+
 ### 已知风险（累计）
 
 - 没有 adb 设备，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。

@@ -84,6 +84,19 @@ python scripts/bootstrap_models.py --from-dir D:\models --dry-run
 
 也可以用单文件参数覆盖：`--has-gguf`、`--has-onnx`、`--ppocr-det/rec/cls`、`--ppocr-so`。
 
+### 2.2 自动下载 HaS 权重
+
+```bash
+python scripts/fetch_models.py --dry-run
+python scripts/fetch_models.py
+```
+
+- 从 ModelScope 下载 `HaS-Text Q4_K_M`（约 378 MB）到 assets，支持断点续传与 SHA-256 记录；
+- 同时把 `HaS-Image FP32` 的 `.pt`（约 119 MB）放到 `tools/models/HaS_Image_0209_FP32/`；
+- 生成 `models_download_manifest.json`（路径、大小、SHA-256）；
+- `.pt` 需要 `pip install ultralytics` 后用 `scripts/convert_has_image.py` 导出 ONNX；
+- PP-OCR 的 `.nb` 与 `libppocr_demo.so` 仍需从 PaddleOCR Lite demo 获取。
+
 ---
 
 ## 3. 构建与安装

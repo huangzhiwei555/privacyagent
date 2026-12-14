@@ -21,6 +21,9 @@ python scripts/check_assets.py
 # 0.1 也可以从本地模型目录一次性放置（可选）
 python scripts/bootstrap_models.py --from-dir D:\models
 
+# 0.2 或直接从 ModelScope 下载 HaS 权重（可选）
+python scripts/fetch_models.py
+
 # 1. 构建（需要 JDK 17 / SDK 34 / NDK / CMake 3.22.1）
 ./gradlew :app:assembleDebug
 ./gradlew :privacy-demo-target:assembleDebug

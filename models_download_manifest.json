@@ -1,0 +1,16 @@
+{
+  "models": [
+    {
+      "key": "has_text",
+      "path": "app\\src\\main\\assets\\HaS_Text_0209_0.6B_Q4\\HaS_Text_0209_0.6B_Q4_K_M.gguf",
+      "size": 396704576,
+      "sha256": "f23a575154489bb41ad7ce5c50686f9426fd3c3a6ca350a1236da577204f940f"
+    },
+    {
+      "key": "has_image_pt",
+      "path": "C:\\Users\\huangzhiwei\\Documents\\deepseek-harness\\default-workspace\\tools\\models\\HaS_Image_0209_FP32\\sensitive_seg_best.pt",
+      "size": 124831393,
+      "sha256": "895718bd731c3f06a2991175dbc0f214931b7edcc1bf92b83d3e2260fd1455c4"
+    }
+  ]
+}
