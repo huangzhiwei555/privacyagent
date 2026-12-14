@@ -209,6 +209,13 @@ BUILD SUCCESSFUL in 2m 34s
 ecycle()、	0、onBackPressed 等），不影响构建。
 - privacy-demo-target 同时编译通过。
 
+### 原生构建（未完成，环境限制）
+
+- 已安装 NDK 26.1.10909125 + CMake 3.22.1，AGP 能识别。
+- `assembleDebug` 已跑过 Kotlin/dex/资源合并，停在 `configureCMakeDebug[arm64-v8a]`；直接用 CMake CLI 也停在编译器识别之后，未生成 `CMakeCache.txt`。
+- 判断：当前沙箱禁止子进程通过管道捕获输出，CMake/ninja 的 `try_compile` 卡住；这是环境边界，不是代码错误。
+- 解决：在非沙箱终端或 `danger-full-access` 下运行 `python scripts/android_env.py --assemble`。
+
 ### 下一轮（Round 9）
 
 1. **安装 NDK + ssembleDebug**：验证 cmake/llama.cpp 原生构建与 APK 打包。

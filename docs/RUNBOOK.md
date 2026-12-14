@@ -31,6 +31,7 @@ python scripts/android_env.py --assemble  # 完整 APK（需要 NDK）
 ```
 
 - `--compile` 使用 `-PskipNative`，跳过 CMake/NDK，适合 CI 和快速回归。
+- `--assemble` 需要 NDK + CMake 3.22.1；受限沙箱下 CMake 的 `try_compile` 可能卡住，建议在普通终端运行。
 - Gradle wrapper 的 distribution 与依赖缓存放 `tools/gradle-home`，不写用户目录。
 - 首次运行会把 Gradle 8.7、AGP、Kotlin 依赖下载到该目录。
 
