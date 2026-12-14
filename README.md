@@ -56,6 +56,7 @@ privacy-demo-target/    隐私测试目标 App（6 个页面）
 scripts/                模型转换、资产自检
 bench/                  任务集与批量评测
 docs/                   Runbook 与升级日志
+auxiliary/              毕设论文、相关论文、原始材料、规划文档（不参与构建）
 ```
 
 关键代码入口：

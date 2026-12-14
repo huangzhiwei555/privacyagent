@@ -1,0 +1,14 @@
+DualTAP A Dual-Task Adversarial Protector for Mobile MLLM Agents
+在截图上注入对抗扰动来混淆隐私区域，但它的设计是在保护隐私和保持可用性之间做折中，对任务关键区域的扰动力度会主动降低，敏感信息因此并未完全隐藏。这个是我看到比较在这方面比较新奇（不是时间上的新，是在隐私和功能性上的处理比较新奇）的处理，但是可能确实跟隐私较为冲突。
+
+Anonymization-Enhanced Privacy Protection for Mobile GUI Agents: Available but Invisible
+这个就是清华那篇论文，讲了他们的处理思路，和我的其实差不多，只不过隐私识别模型布置在本地电脑上，并且测试用的是模拟器。
+
+Android in the Wild: A Large-Scale Dataset for Android Device Control
+这个是国外最先出来的关于手机控制的数据集，不考虑隐私
+
+AndroidLab: Training and Systematic Benchmarking of Android Autonomous Agents
+这个是清华那篇论文用的数据集，这个数据集本身也是清华弄的，并且做成了一个Android智能体训练与评估框架，项目地址是https://github.com/THUDM/Android-Lab，该框架包含一个覆盖9个常见应用的基准测试，共138个任务，涵盖操作与查询任务类型 [2] [5]。它设计了XML和SoM两种操作模式以分别支持LLMs和LMMs，并引入了Android Instruct数据集用于模型训练 [2]。AndroidLab已被用于评估MobileRL、UI-Genie、ZeroGUI、AutoGLM等多种移动端GUI智能体。
+
+AutoGLM: Autonomous Foundation Agents for GUIs
+ https://github.com/zai-org/Open-AutoGLM ，这个是我那个小模型的开源项目，这个模型可以本地部署，也可以远端调用，作为除了llm\vllm（大模型）之外，第三条路（小模型），因为小模型要考虑到上下文问题。
