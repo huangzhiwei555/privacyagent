@@ -1,0 +1,174 @@
+# PrivacyAgent Runbook
+
+面向第一次拿到这套代码的人：从零到跑通、再到批量评测。
+配套：`docs/UPGRADE_LOG.md`（改了什么）、`bench/README.md`（评测）、`scripts/check_assets.py`（资产自检）。
+
+---
+
+## 1. 环境要求
+
+| 项 | 要求 |
+|---|---|
+| JDK | 17 |
+| Android SDK | compileSdk 34、build-tools 34 |
+| NDK / CMake | NDK（r26 左右）+ CMake 3.22.1（编译 llama.cpp） |
+| Gradle | 8.7（wrapper 已带） |
+| 设备 | 真机 Android 11+，arm64-v8a；建议骁龙 8 Gen 3 及以上 |
+| 主机 | Android Studio 或命令行 + adb |
+
+根目录需要 `local.properties`：
+
+```properties
+sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
+```
+
+---
+
+## 2. 模型与原生库（必须补，源码包不带）
+
+先跑自检：
+
+```bash
+python scripts/check_assets.py
+```
+
+| 文件 | 目标路径 | 来源 | 缺失后果 |
+|---|---|---|---|
+| HaS-Text GGUF（约 397 MB） | `app/src/main/assets/HaS_Text_0209_0.6B_Q4/HaS_Text_0209_0.6B_Q4_K_M.gguf` | ModelScope `TencentXuanwu/HaS_Text_0209_0___6B_Q4`（以实际可下载为准） | 语义脱敏降级为规则 |
+| HaS-Image ONNX | `app/src/main/assets/has_image_onnx/sensitive_seg_best.onnx` | `HaS_Image_0209_FP32/sensitive_seg_best.pt` → `python scripts/convert_has_image.py --model_path ... --output_dir app/src/main/assets/has_image_onnx` | 视觉隐私层关闭 |
+| PP-OCRv5 det/rec/cls | `app/src/main/assets/ppocr_lite/models/` 下三个 `.nb` | PaddleOCR Lite demo 包 | OCR 退化为无障碍节点 |
+| `libppocr_demo.so` | `app/src/main/jniLibs/arm64-v8a/` | Paddle-Lite 编译产物 | 同上 |
+
+说明：
+
+- `HaS_Text_0209_0.6B_Q4/` 里的 `.mdl/.msc/.mv` 只是 ModelScope 下载元数据，不是权重。
+- 拿不到 PP-OCR 也能跑：模型配置页关掉 `PPOCR`，用无障碍节点文本；隐私覆盖会变弱，日志会标明。
+- `llama.cpp` 源码已随包，NDK 会编译出 `libllama-jni.so`；不需要单独装。
+
+---
+
+## 3. 构建与安装
+
+```bash
+./gradlew :app:assembleDebug
+./gradlew :privacy-demo-target:assembleDebug
+
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r privacy-demo-target/build/outputs/apk/debug/privacy-demo-target-debug.apk
+```
+
+首次编译会编译 llama.cpp，耗时较长；只产出 `arm64-v8a`。
+
+---
+
+## 4. 权限
+
+1. 打开 App → 按提示进入系统「无障碍」→ 开启「个人AI小助手」。
+2. 若要用悬浮执行：设置里开启「悬浮执行」，并授予「显示在其他应用上层」。
+3. 首次运行会请求通知权限（前台服务）。
+
+> 截图依赖 `AccessibilityService.takeScreenshot`，实际要求 Android 11（API 30）及以上。
+
+---
+
+## 5. 配置决策模型
+
+「模型与参数配置」页：
+
+| 提供商 | 典型地址 | 说明 |
+|---|---|---|
+| 智谱 GLM / AutoGLM | `https://open.bigmodel.cn/api/paas/v4/chat/completions` | 勾选「AutoGLM 协议」，坐标 0–1000 |
+| DeepSeek | `https://api.deepseek.com/chat/completions` | 文本路线，关闭「支持视觉」 |
+| Ollama / vLLM 本地 | `http://<PC-IP>:11434/v1/chat/completions` | 局域网；需允许 cleartext 私网地址 |
+| LM Studio | `http://<PC-IP>:1234/v1/chat/completions` | 同上 |
+| OpenAI / DashScope / OpenRouter | 各自 endpoint | 视觉/文本按模型勾选 |
+| 自定义 OpenAI Compatible | 任意 | 可配合本地 AutoGLM-Phone |
+
+可单独开关：PPOCR、YOLO、HaS 文本模型、严格出站守门、保存原始截图、保存诊断图。
+
+> 注意：决策模型不在手机上跑；手机上跑的是 OCR、HaS、YOLO。所谓「端侧」指隐私处理端侧。
+
+---
+
+## 6. 五级冒烟测试
+
+| 级别 | 配置 | 任务 | 通过标准 |
+|---|---|---|---|
+| L1 | 提供商 `mock` | 任意 | 主循环结束、`eval_sessions` 有产物 |
+| L2 | 关 HaS/YOLO/PPOCR | demo「表单界面」填姓名手机号 | 能点、能输入、有 `TEXT_n` |
+| L3 | 开 YOLO | demo「图片隐私」上传证件照 | 掩码图有 `VISUAL_n` |
+| L4 | 开 HaS | demo「个人资料」分析页面 | 姓名/地址变 `NAME_n/ADDRESS_n` |
+| L5 | 真模型 | `eval_tasks.json` 的 T1–T4 | 有成功率、五段耗时、无明文出站 |
+
+每一级都看主页日志里的 `[模型]`、`[OCR]`、`[脱敏]` 状态，确认没有静默降级。
+
+---
+
+## 7. 批量评测
+
+```bash
+python bench/run.py --list
+python bench/run.py --task T01 --repeat 3 --dry-run
+python bench/run.py --task T01 --repeat 5 --label autoglm
+python bench/run.py --all --repeat 20 --baseline on --label baseline
+```
+
+- `--baseline on`：关闭隐私（原图/原文直传），用于对照。
+- `--model-profile <id>`：切到指定模型配置（id 见 App 的模型配置）。
+- 结果：`bench/results/<timestamp>/runs.csv`、`summary.md`、每个 run 的 session 归档。
+- 前提：debug 包 + adb + 设备已授权。
+
+App 端入口（仅 debug 生效）：
+
+```bash
+adb shell am start -n com.privacy.agent/.ui.MainActivity \
+  --es task "填写姓名和手机号" \
+  --ez auto_start true \
+  --ez baseline false \
+  --ez split_task true \
+  --ez save_assets true \
+  --es model_profile preset_deepseek_text
+```
+
+---
+
+## 8. 产物在哪
+
+| 路径 | 内容 |
+|---|---|
+| `files/step_data/` | 每步截图（可选）、掩码图、诊断图 |
+| `files/eval_sessions/<sessionId>/` | `summary.json`、`steps.csv`、`report.md`、`steps.json`、`actions.json`、`privacy_values.json`、`placeholder_replacements.json`、`privacy_annotations_template.json`、`logs.txt`、`manifest.json` |
+| `files/eval_sessions/latest_session.json` | 最近一次完成的会话（bench 用它判断结束） |
+| `files/agent_log.txt` | 最近一次运行日志 |
+
+拉取：
+
+```bash
+adb exec-out run-as com.privacy.agent tar -cf - files/eval_sessions | tar -xf -
+```
+
+---
+
+## 9. 常见问题
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 日志显示 `OCR引擎初始化失败` | 缺 `.nb` 或 `libppocr_demo.so` | 补资产，或关 PPOCR 用无障碍节点 |
+| `文本模型加载失败` | 缺 GGUF / 路径不对 | 按 §2 放置，检查大小 |
+| `图像模型不可用` | 缺 ONNX | 按 §2 转换/放置 |
+| 请求失败 `CLEARTEXT` | 用了公网 HTTP | 换 HTTPS；私网 HTTP 需在 `network_security_config.xml` 白名单内 |
+| 点击位置偏移 | 坐标系不匹配 | AutoGLM 用 0–1000；JSON 用像素；见 `CoordinateMapper` |
+| 无障碍已开但连不上 | 系统开关状态残留 | 关闭再开启；看主页状态提示 |
+| 任务结束但没有步骤 | 初始化阶段就失败 | 看 `agent_log.txt` 第一屏日志 |
+| 跑完 3 秒后通知消失 | 前台服务自动停止 | 正常行为；结果已归档 |
+
+---
+
+## 10. 已知边界（写论文前必须知道）
+
+1. 决策模型在云或局域网，不是手机本地；本仓库的「端侧」指隐私处理。
+2. 文本路线把每个含隐私的 OCR 行替换成 `TEXT_n` 块；块内 `PHONE_1` 的映射只在部分上下文里出现（已在 `PrivacyContextOrchestrator` 补强，仍需联调）。
+3. HaS 目前用简化 prompt，未用满 6 种原子能力；语义召回以规则兜底。
+4. 隐私保护目前是「未观察到明文出站」，不是可证明的非干扰性；攻击评估见 `docs/UPGRADE_LOG.md` 的下一阶段。
+5. 会话之间不共享记忆；`PrivacyKVStore.newSession()` 会清空映射。
+6. 任务成功由模型 `finish` + 填表校验决定，不是外部评测器；接 AndroidLab/AndroidWorld 时需要换 evaluator。

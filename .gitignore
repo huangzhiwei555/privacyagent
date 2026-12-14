@@ -19,3 +19,7 @@ app/src/main/jniLibs/
 # 运行产物
 results/
 *.log
+
+# Python
+__pycache__/
+*.pyc

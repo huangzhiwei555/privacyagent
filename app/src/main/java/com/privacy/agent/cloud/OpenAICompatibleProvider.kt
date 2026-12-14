@@ -136,7 +136,23 @@ open class OpenAICompatibleProvider(
         } else {
             null
         }
-        val encodedImage = bitmapToBase64(maskBitmap)
+        // Only encode the mask when it will actually be sent. Text-only routes and
+        // loopback routes that fetch the image over HTTP do not need a base64 payload.
+        val needBase64Image = route.sendVisionInput && localMaskImageUrl == null
+        val encodedImage = if (needBase64Image) {
+            bitmapToBase64(maskBitmap)
+        } else {
+            EncodedModelImage(
+                base64 = "",
+                mimeType = "application/octet-stream",
+                originalWidth = maskBitmap.width,
+                originalHeight = maskBitmap.height,
+                sentWidth = maskBitmap.width,
+                sentHeight = maskBitmap.height,
+                scaleX = 1f,
+                scaleY = 1f
+            )
+        }
         val jsonRequest = buildChatRequest(
             encodedImage = encodedImage,
             promptForModel = taskPrompt,
@@ -150,7 +166,7 @@ open class OpenAICompatibleProvider(
         } catch (jsonError: Exception) {
             if (route.useLocalOpenAiCompatibleFormat) {
                 throw IOException(
-                    "妯″瀷璇锋眰澶辫触: json=${jsonError.message ?: jsonError.javaClass.simpleName}; " +
+                    "模型请求失败: json=${jsonError.message ?: jsonError.javaClass.simpleName}; " +
                         "local custom route skips stream retry",
                     jsonError
                 )

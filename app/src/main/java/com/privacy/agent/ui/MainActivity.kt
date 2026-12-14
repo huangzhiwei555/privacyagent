@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
 import androidx.lifecycle.lifecycleScope
+import com.privacy.agent.BuildConfig
 import com.privacy.agent.R
 import com.privacy.agent.agent.AgentLoop
 import com.privacy.agent.databinding.ActivityMainBinding
@@ -39,6 +40,14 @@ class MainActivity : AppCompatActivity() {
         const val PREF_SPLIT_TASK_MODE = "split_task_mode"
         const val PREF_BASELINE_EXPERIMENT_MODE = "baseline_experiment_mode"
         const val PREF_SAVE_EXPERIMENT_ASSETS = "save_experiment_assets"
+
+        // Debug-only adb entry point used by bench/run.py.
+        const val EXTRA_TASK = "task"
+        const val EXTRA_AUTO_START = "auto_start"
+        const val EXTRA_MODEL_PROFILE = "model_profile"
+        const val EXTRA_BASELINE = "baseline"
+        const val EXTRA_SPLIT_TASK = "split_task"
+        const val EXTRA_SAVE_ASSETS = "save_assets"
     }
 
     private val prefs by lazy {
@@ -54,6 +63,59 @@ class MainActivity : AppCompatActivity() {
         setupDataShortcuts()
         setupModelConfigSelector()
         setupButtons()
+        applyDebugRunExtras()
+    }
+
+    /**
+     * Debug-only automation hook for bench/run.py. Never runs in release builds.
+     * Example:
+     *   adb shell am start -n com.privacy.agent/.ui.MainActivity \
+     *     --es task "填写姓名和手机号" --ez auto_start true --ez baseline false
+     */
+    private fun applyDebugRunExtras() {
+        if (!BuildConfig.DEBUG) return
+        val incoming = intent ?: return
+
+        if (incoming.hasExtra(EXTRA_BASELINE)) {
+            prefs.edit()
+                .putBoolean(
+                    PREF_BASELINE_EXPERIMENT_MODE,
+                    incoming.getBooleanExtra(EXTRA_BASELINE, false)
+                )
+                .apply()
+        }
+        if (incoming.hasExtra(EXTRA_SPLIT_TASK)) {
+            prefs.edit()
+                .putBoolean(
+                    PREF_SPLIT_TASK_MODE,
+                    incoming.getBooleanExtra(EXTRA_SPLIT_TASK, true)
+                )
+                .apply()
+        }
+        if (incoming.hasExtra(EXTRA_SAVE_ASSETS)) {
+            StepDataStore.setExperimentAssetSaving(
+                this,
+                incoming.getBooleanExtra(EXTRA_SAVE_ASSETS, false)
+            )
+        }
+        incoming.getStringExtra(EXTRA_MODEL_PROFILE)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { profileId ->
+                if (ModelConfigRepository.loadProfiles(this).any { it.id == profileId }) {
+                    ModelConfigRepository.setActiveProfileId(this, profileId)
+                    refreshModelConfigSelector()
+                }
+            }
+
+        val task = incoming.getStringExtra(EXTRA_TASK)?.trim().orEmpty()
+        if (task.isNotEmpty() && incoming.getBooleanExtra(EXTRA_AUTO_START, false)) {
+            binding.etTaskInput.setText(task)
+            binding.etTaskInput.post {
+                if (binding.btnStart.isEnabled) {
+                    binding.btnStart.performClick()
+                }
+            }
+        }
     }
 
     override fun onResume() {

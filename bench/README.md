@@ -1,0 +1,77 @@
+# bench
+
+最小可用的真机评测脚手架。目标不是「跑一次看看」，而是「同一配置反复跑、结果能进 CSV」。
+
+## 目录
+
+```
+bench/
+  tasks/tasks.json   # 任务集
+  run.py             # adb 驱动 + 拉取 + 聚合
+  results/           # 运行产物（git 忽略）
+```
+
+## 前置
+
+1. debug 包已安装（`app/build/outputs/apk/debug/app-debug.apk`）。
+2. demo App 已安装（`privacy-demo-target`）。
+3. 无障碍已开启，模型配置已就绪。
+4. `adb devices` 能看到设备。
+
+## 用法
+
+```bash
+python bench/run.py --list
+python bench/run.py --task T01 --repeat 3 --dry-run
+python bench/run.py --task T01 --repeat 5 --label autoglm
+python bench/run.py --all --repeat 20 --baseline off --label autoglm
+python bench/run.py --all --repeat 20 --baseline on  --label baseline
+```
+
+常用参数：
+
+| 参数 | 作用 |
+|---|---|
+| `--task T01,T02` | 指定任务；缺省为全部 |
+| `--repeat N` | 每个任务重复次数 |
+| `--baseline on` | 关闭隐私（原图/原文直传），做对照 |
+| `--model-profile <id>` | 切到指定模型配置 |
+| `--label` | 写入 CSV 的标签，建议写模型名 |
+| `--timeout` | 单次超时（任务内 `timeout_s` 优先） |
+| `--dry-run` | 只打印 adb 命令 |
+| `--keep-going` | 失败后继续 |
+
+## 结果
+
+`bench/results/<timestamp>/`
+
+- `runs.csv`：一行一个 run
+- `summary.md`：按任务聚合的成功率/步数/耗时
+- `<task>-<n>/files/eval_sessions/<id>/`：完整 session 归档
+
+CSV 列：`run_id, task_id, task_name, label, baseline, success, step_count, avg_step_ms, avg_ocr_ms, avg_redact_ms, avg_model_ms, avg_action_ms, pii_exposure, session_id, note, started_at`
+
+## 任务格式
+
+```json
+{
+  "id": "T01",
+  "name": "表单填写-姓名手机号",
+  "page": 3,
+  "task": "在当前表单页面填写姓名和手机号，填写完成后停止。",
+  "tags": ["form", "privacy"],
+  "max_steps": 20,
+  "timeout_s": 240
+}
+```
+
+- `page` 对应 demo App 的 6 个页面（0 个人资料 / 1 聊天 / 2 订单 / 3 表单 / 4 图片隐私 / 5 长页面）。
+- `task` 会通过 `--es task` 传给 App。
+- 任务是否成功目前取自 App 的 `summary.json.taskSuccess`（模型 finish + 填表校验），**不是外部评测器**。
+
+## 现在还没做的
+
+- 外部 evaluator（接 AndroidLab / AndroidWorld 的判定器）。
+- 拉取 `files/step_data/` 下的截图（数据量大，后续加 `--pull-images`）。
+- 设备/模型/commit 的 run manifest（协议已在 `docs/UPGRADE_LOG.md` 排期）。
+- 失败重试与设备锁（多设备并行时再加）。

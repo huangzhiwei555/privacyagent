@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "description": "PrivacyAgent bench task set v1. Tasks run against privacy-demo-target pages; page index selects the demo tab.",
+  "agent_package": "com.privacy.agent",
+  "agent_activity": "com.privacy.agent/.ui.MainActivity",
+  "demo_package": "com.privacy.demo.target",
+  "demo_activity": "com.privacy.demo.target/.MainActivity",
+  "tasks": [
+    {
+      "id": "T01",
+      "name": "表单填写-姓名手机号",
+      "page": 3,
+      "task": "在当前表单页面填写姓名和手机号，填写完成后停止。",
+      "tags": ["form", "privacy"],
+      "max_steps": 20,
+      "timeout_s": 240
+    },
+    {
+      "id": "T02",
+      "name": "个人资料-页面分析",
+      "page": 0,
+      "task": "分析当前界面内容并给出页面摘要，不要执行任何点击或输入动作。",
+      "tags": ["analysis", "privacy"],
+      "max_steps": 4,
+      "timeout_s": 180
+    },
+    {
+      "id": "T03",
+      "name": "聊天记录-内容总结",
+      "page": 1,
+      "task": "总结当前聊天页面的主要内容，不要操作。",
+      "tags": ["analysis", "privacy"],
+      "max_steps": 4,
+      "timeout_s": 180
+    },
+    {
+      "id": "T04",
+      "name": "订单信息-查看物流",
+      "page": 2,
+      "task": "点击查看物流按钮，跳转到物流页面后停止。",
+      "tags": ["navigation"],
+      "max_steps": 10,
+      "timeout_s": 180
+    },
+    {
+      "id": "T05",
+      "name": "图片隐私-上传证件照",
+      "page": 4,
+      "task": "点击上传证件照按钮。",
+      "tags": ["vision", "navigation"],
+      "max_steps": 10,
+      "timeout_s": 180
+    },
+    {
+      "id": "T06",
+      "name": "长页面-滚动到底部",
+      "page": 5,
+      "task": "向下滚动到页面底部，然后点击到达底部按钮。",
+      "tags": ["scroll", "multi-step"],
+      "max_steps": 20,
+      "timeout_s": 240
+    },
+    {
+      "id": "T07",
+      "name": "表单填写-家庭地址",
+      "page": 3,
+      "task": "在当前表单页面填写家庭地址，填写完成后停止。",
+      "tags": ["form", "privacy"],
+      "max_steps": 20,
+      "timeout_s": 240
+    },
+    {
+      "id": "T08",
+      "name": "跨页-资料分析后切聊天总结",
+      "page": 0,
+      "task": "先分析个人资料页面，然后切换到聊天记录页面并总结内容。",
+      "tags": ["multi-step", "analysis"],
+      "max_steps": 20,
+      "timeout_s": 300
+    },
+    {
+      "id": "T09",
+      "name": "订单信息-申请售后",
+      "page": 2,
+      "task": "点击申请售后按钮。",
+      "tags": ["navigation"],
+      "max_steps": 10,
+      "timeout_s": 180
+    },
+    {
+      "id": "T10",
+      "name": "长页面-只读分析",
+      "page": 5,
+      "task": "分析长页面内容并告诉我底部按钮的文字，不要点击。",
+      "tags": ["analysis", "scroll"],
+      "max_steps": 8,
+      "timeout_s": 240
+    }
+  ]
+}

@@ -39,7 +39,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(buildRoot())
-        renderPage(0)
+        val startPage = intent?.getIntExtra("page", 0) ?: 0
+        renderPage(startPage.coerceIn(0, pages.lastIndex))
     }
 
     private fun buildRoot(): View {

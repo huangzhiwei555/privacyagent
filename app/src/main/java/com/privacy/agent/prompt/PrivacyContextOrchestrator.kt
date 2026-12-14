@@ -188,6 +188,10 @@ private class TextModelContextAdapter : ModelContextAdapter {
         appendLine("The model will not receive a screenshot. Use the UI/OCR bounds below as the factual screen state.")
         appendLine()
         append(basePrompt)
+        // Text-only planners still need the field -> placeholder mapping, otherwise
+        // TEXT_n blocks are opaque and the model cannot decide what to type.
+        appendKnownPrivacyContext(input)
+        appendPrivacyPlaceholderSection(input)
         appendLine()
         appendLine()
         appendRedactedOcrSection(input.privacyResult.redactedOcrResults, maxItems = 36)
