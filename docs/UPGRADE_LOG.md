@@ -228,6 +228,41 @@ BUILD SUCCESSFUL in 1m 8s
 3. **`ActionSink` 接口**：解耦 `ActionExecutor` 与 benchmark 的 ADB 动作层。
 4. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
 
+## 2026-12-14 / Round 9 — EntityStore Phase 0 + 10 个 JVM 单测
+
+### 新增
+
+| 文件 | 内容 |
+|---|---|
+| `app/src/main/java/com/privacy/agent/privacy/Entity.kt` | `Modality` / `Entity` / `EntityOccurrence` / `EntityCandidate` |
+| `app/src/main/java/com/privacy/agent/privacy/EntityStore.kt` | 纯 JVM 注册表：会话、归一化、精确/模糊匹配、占位符分配、occurrence、resolve |
+| `app/src/test/java/com/privacy/agent/privacy/EntityStoreTest.kt` | 10 个单测 |
+
+### 行为（Phase 0）
+
+- 同一值在 task / OCR / a11y 中共享同一个 `entity_id` 与占位符。
+- OCR 错一个字（相似度 ≥ 0.85、长度差 ≤ 20%）合并到同一实体。
+- 不同类型同值分开；会话隔离；占位符按类型独立计数。
+- `resolve()` 能把占位符还原为原值；重复 occurrence 自动去重。
+- 纯 Kotlin/JVM，无 Android 依赖；**尚未接入** `PrivacyProcessor` 与 `PrivacyKVStore`。
+
+### 验证
+
+```
+./gradlew -PskipNative :app:testDebugUnitTest --tests com.privacy.agent.privacy.EntityStoreTest --no-daemon
+BUILD SUCCESSFUL in 57s
+```
+
+测试报告：`tests=10 failures=0 errors=0 time=0.057`。
+`compileDebugKotlin` 同时通过。
+
+### 下一轮（Round 10）
+
+1. **EntityStore Phase 0 接线**：`PrivacyProcessor` 双写 `EntityStore` + `PrivacyKVStore`，加 `entity_store_enabled` 开关，默认关；跑现有任务回归。
+2. **`ActionSink` 接口**：解耦 `ActionExecutor` 与 benchmark 的 ADB 动作层。
+3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
+4. **模型资产 + 真机 smoke**：权重到位后跑 `bootstrap_models.py --check` 与五级冒烟。
+
 ### 已知风险（累计）
 
 - 没有 adb 设备，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。
