@@ -6,6 +6,7 @@ import android.util.Log
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonParser
 import com.privacy.agent.accessibility.PrivacyAgentAccessibilityService
+import com.privacy.agent.action.AccessibilityActionSink
 import com.privacy.agent.action.ActionExecutor
 import com.privacy.agent.cloud.AgentResponse
 import com.privacy.agent.cloud.CloudAgentAPI
@@ -1024,7 +1025,10 @@ class AgentLoop(
                     log("[PrivacyGatekeeper] 已阻止不安全动作: ${actionGate.reason ?: "unknown"}")
                     false
                 } else {
-                    val actionResult = actionExecutor.execute(service, execResponse)
+                    val actionResult = actionExecutor.execute(
+                        AccessibilityActionSink(service),
+                        execResponse
+                    )
                     actionResult.message?.let { log("[技能] $it") }
                     actionResult.success
                 }

@@ -3,6 +3,24 @@ package com.privacy.agent.action
 import com.privacy.agent.accessibility.PrivacyAgentAccessibilityService
 import com.privacy.agent.cloud.AgentResponse
 
+/**
+ * Execution boundary for agent actions.
+ *
+ * The app uses [AccessibilityActionSink]; a benchmark adapter (AndroidLab /
+ * AndroidWorld over ADB) can implement the same interface without touching the
+ * skills or the agent loop.
+ */
+interface ActionSink {
+    suspend fun execute(response: AgentResponse): Boolean
+}
+
+class AccessibilityActionSink(
+    private val service: PrivacyAgentAccessibilityService
+) : ActionSink {
+    override suspend fun execute(response: AgentResponse): Boolean =
+        service.executeAction(response)
+}
+
 class ActionExecutor(
     skills: List<ActionSkill> = defaultSkills()
 ) {
@@ -11,7 +29,7 @@ class ActionExecutor(
         .toMap()
 
     suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         val actionType = response.actionType.lowercase()
@@ -20,7 +38,7 @@ class ActionExecutor(
             success = false,
             message = "No skill registered for action=${response.actionType}"
         )
-        return skill.execute(service, response)
+        return skill.execute(sink, response)
     }
 
     companion object {
@@ -43,21 +61,21 @@ interface ActionSkill {
     val actionTypes: Set<String>
 
     suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult
 }
 
-private abstract class AccessibilitySkill(
+private abstract class SinkSkill(
     override val name: String,
     override val actionTypes: Set<String>
 ) : ActionSkill {
     protected suspend fun dispatch(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse,
         message: String
     ): ActionResult {
-        val success = service.executeAction(response)
+        val success = sink.execute(response)
         return ActionResult(
             actionType = response.actionType,
             success = success,
@@ -74,105 +92,109 @@ private abstract class AccessibilitySkill(
     }
 }
 
-private class TapSkill : AccessibilitySkill(
+private class TapSkill : SinkSkill(
     name = "basic_tap_skill",
     actionTypes = setOf("tap")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         response.targetCoords ?: return invalid(response, "tap requires target coordinates")
-        return dispatch(service, response, "tap by node click or gesture fallback")
+        return dispatch(sink, response, "tap by node click or gesture fallback")
     }
 }
 
-private class DoubleTapSkill : AccessibilitySkill(
+private class DoubleTapSkill : SinkSkill(
     name = "basic_double_tap_skill",
     actionTypes = setOf("double_tap")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         response.targetCoords ?: return invalid(response, "double_tap requires target coordinates")
-        return dispatch(service, response, "double tap gesture")
+        return dispatch(sink, response, "double tap gesture")
     }
 }
 
-private class LongPressSkill : AccessibilitySkill(
+private class LongPressSkill : SinkSkill(
     name = "basic_long_press_skill",
     actionTypes = setOf("long_press")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         response.targetCoords ?: return invalid(response, "long_press requires target coordinates")
-        return dispatch(service, response, "long press gesture")
+        return dispatch(sink, response, "long press gesture")
     }
 }
 
-private class PrivacyInputSkill : AccessibilitySkill(
+private class PrivacyInputSkill : SinkSkill(
     name = "privacy_input_skill",
     actionTypes = setOf("input")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         if (response.inputText.isNullOrBlank()) {
             return invalid(response, "input requires restored local text")
         }
-        return dispatch(service, response, "input text after local gatekeeper restore")
+        return dispatch(sink, response, "input text after local gatekeeper restore")
     }
 }
 
-private class SwipeSkill : AccessibilitySkill(
+private class SwipeSkill : SinkSkill(
     name = "basic_swipe_skill",
     actionTypes = setOf("swipe", "scroll")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         response.targetCoords ?: return invalid(response, "swipe requires start coordinates")
-        return dispatch(service, response.copy(actionType = "swipe"), "direction=${response.swipeDirection ?: "up"}")
+        return dispatch(
+            sink,
+            response.copy(actionType = "swipe"),
+            "direction=${response.swipeDirection ?: "up"}"
+        )
     }
 }
 
-private class BackSkill : AccessibilitySkill(
+private class BackSkill : SinkSkill(
     name = "navigation_back_skill",
     actionTypes = setOf("back")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
-    ): ActionResult = dispatch(service, response, "global back")
+    ): ActionResult = dispatch(sink, response, "global back")
 }
 
-private class HomeSkill : AccessibilitySkill(
+private class HomeSkill : SinkSkill(
     name = "navigation_home_skill",
     actionTypes = setOf("home")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
-    ): ActionResult = dispatch(service, response, "global home")
+    ): ActionResult = dispatch(sink, response, "global home")
 }
 
-private class LaunchSkill : AccessibilitySkill(
+private class LaunchSkill : SinkSkill(
     name = "navigation_launch_skill",
     actionTypes = setOf("launch")
 ) {
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         if (response.appName.isNullOrBlank()) {
             return invalid(response, "launch requires app name")
         }
-        return dispatch(service, response, "launch ${response.appName}")
+        return dispatch(sink, response, "launch ${response.appName}")
     }
 }
 
@@ -181,7 +203,7 @@ private class WaitSkill : ActionSkill {
     override val actionTypes: Set<String> = setOf("wait")
 
     override suspend fun execute(
-        service: PrivacyAgentAccessibilityService,
+        sink: ActionSink,
         response: AgentResponse
     ): ActionResult {
         return ActionResult(

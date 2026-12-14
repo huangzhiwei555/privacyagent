@@ -299,6 +299,40 @@ BUILD SUCCESSFUL in 57s
 3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
 4. **模型资产 + 真机 smoke**：权重到位后跑五级冒烟。
 
+## 2026-12-14 / Round 11 — ActionSink 执行边界 + 6 个 JVM 单测
+
+### 改动
+
+| 文件 | 内容 |
+|---|---|
+| `action/ActionExecutor.kt` | 新增 `ActionSink` 接口与 `AccessibilityActionSink`；所有 skill 改为接收 sink，不再直接依赖 `PrivacyAgentAccessibilityService` |
+| `agent/AgentLoop.kt` | 调用处传入 `AccessibilityActionSink(service)`，默认行为不变 |
+| `app/src/test/java/com/privacy/agent/action/ActionExecutorTest.kt` | 6 个单测：tap 分发、input 缺文本、wait、未知动作、sink 失败、launch 缺应用名 |
+
+### 意义
+
+- Benchmark 适配器只需实现 `ActionSink`（例如 ADB 动作层），不需要改 skills 或主循环。
+- 默认 app 仍走 `AccessibilityActionSink`，行为与之前一致。
+
+### 验证
+
+```
+./gradlew -PskipNative :app:testDebugUnitTest \
+  --tests com.privacy.agent.action.ActionExecutorTest \
+  --tests com.privacy.agent.privacy.EntityStoreTest --no-daemon
+BUILD SUCCESSFUL in 3m 14s
+```
+
+- `ActionExecutorTest`：tests=6 failures=0
+- `EntityStoreTest`：tests=10 failures=0
+
+### 下一轮（Round 12）
+
+1. **EntityStore 开关入口**：debug extra / 设置页，默认关；可选双写 `PrivacyKVStore`。
+2. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
+3. **ADB ActionSink 骨架**：为 AndroidLab/AndroidWorld 准备适配器接口实现。
+4. **权重 + 真机**：资产到位后做五级冒烟与首次 bench。
+
 ### 已知风险（累计）
 
 - 没有 adb 设备，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。
