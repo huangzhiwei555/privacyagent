@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">个人AI小助手</string>
+    <string name="accessibility_service_description">个人AI小助手无障碍服务，用于截屏、界面分析和自动化操作执行</string>
+    <string name="hint_task_input">请输入任务描述，例如：给张三发一条微信消息</string>
+    <string name="hint_api_key">API Key（本地可空）</string>
+    <string name="hint_server_url">服务地址（默认Ollama本地）</string>
+    <string name="hint_model_name">模型名称</string>
+    <string name="btn_start">开始执行</string>
+    <string name="btn_stop">停止</string>
+    <string name="label_status">状态</string>
+    <string name="status_idle">空闲</string>
+    <string name="status_running">执行中…</string>
+    <string name="status_completed">任务完成</string>
+    <string name="status_error">执行出错</string>
+    <string name="accessibility_not_enabled">请先开启无障碍服务</string>
+    <string name="btn_enable_accessibility">开启</string>
+    <string name="label_log">执行日志</string>
+
+    <!-- 抽屉导航 -->
+    <string name="nav_header_subtitle">本地优先的个人AI执行助手</string>
+    <string name="nav_chat">聊天主页</string>
+    <string name="nav_model_config">模型与参数配置</string>
+    <string name="nav_step_history">执行记录</string>
+    <string name="nav_session_manager">会话归档</string>
+    <string name="nav_privacy">隐私处理</string>
+    <string name="nav_experiment_data">实验数据</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_about">关于</string>
+
+    <!-- 模型配置页 -->
+    <string name="title_model_config">模型与参数配置</string>
+    <string name="btn_save_config">保存配置</string>
+    <string name="config_saved">配置已保存</string>
+
+    <!-- 步骤详情页 -->
+    <string name="title_step_detail">执行详情</string>
+    <string name="btn_prev_step">上一步</string>
+    <string name="btn_next_step">下一步</string>
+    <string name="label_screenshot">原始截图</string>
+    <string name="label_mask">掩码图（发送给云端）</string>
+    <string name="label_reasoning">模型推理过程</string>
+    <string name="btn_view_steps">查看执行详情</string>
+    <string name="btn_clear_all">清空全部</string>
+    <string name="btn_create_session">新增归档</string>
+    <string name="btn_open_session">查看</string>
+    <string name="btn_edit_session">编辑</string>
+    <string name="btn_delete">删除</string>
+    <string name="empty_history">暂无执行记录。\n任务需至少完成 1 步才会写入；若卡在初始化，请先查看主页运行日志。</string>
+    <string name="experiment_data_empty">暂无实验数据。\n\n请先完整跑完一次任务（至少 1 步），然后在这里或「执行记录」查看。\n\n数据位置：\n• 执行记录：每步原图/掩码/诊断图\n• 实验数据：指标、隐私值、动作汇总\n• 会话归档：历史任务与导出 CSV/报告</string>
+    <string name="toast_steps_saved">已记录 %1$d 步，点下方「执行记录」查看图片</string>
+    <string name="toast_no_steps_saved">任务已结束但未记录步骤，请查看运行日志排查</string>
+    <string name="empty_sessions">暂无会话归档</string>
+    <string name="confirm_clear_all">确定清空所有执行记录？</string>
+    <string name="confirm_delete_step">确定删除第%d步的记录？</string>
+</resources>

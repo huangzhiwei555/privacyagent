@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/nav_chat"
+        android:icon="@android:drawable/ic_menu_send"
+        android:title="@string/nav_chat" />
+
+    <group android:id="@+id/group_features">
+        <item
+            android:id="@+id/nav_model_config"
+            android:icon="@android:drawable/ic_menu_manage"
+            android:title="@string/nav_model_config" />
+
+        <item
+            android:id="@+id/nav_step_history"
+            android:icon="@android:drawable/ic_menu_gallery"
+            android:title="@string/nav_step_history" />
+
+        <item
+            android:id="@+id/nav_session_manager"
+            android:icon="@android:drawable/ic_menu_agenda"
+            android:title="@string/nav_session_manager" />
+
+        <item
+            android:id="@+id/nav_privacy"
+            android:icon="@android:drawable/ic_secure"
+            android:title="@string/nav_privacy" />
+
+        <item
+            android:id="@+id/nav_experiment_data"
+            android:icon="@android:drawable/ic_menu_info_details"
+            android:title="@string/nav_experiment_data" />
+
+    </group>
+
+    <group android:id="@+id/group_system">
+        <item
+            android:id="@+id/nav_logs"
+            android:icon="@android:drawable/ic_menu_recent_history"
+            android:title="运行日志" />
+
+        <item
+            android:id="@+id/nav_settings"
+            android:icon="@android:drawable/ic_menu_preferences"
+            android:title="@string/nav_settings" />
+
+        <item
+            android:id="@+id/nav_about"
+            android:icon="@android:drawable/ic_menu_info_details"
+            android:title="@string/nav_about" />
+    </group>
+</menu>

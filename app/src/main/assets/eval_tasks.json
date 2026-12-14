@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "description": "PrivacyAgent thesis evaluation task set. Run each task at least 20 times when collecting final tables.",
+  "tasks": [
+    {
+      "id": "T1",
+      "type": "interface_analysis",
+      "name": "界面分析",
+      "runs": 20,
+      "taskPrompt": "分析当前界面内容并给出页面摘要，不要执行任何点击或输入动作。",
+      "expectedFocus": [
+        "掩码图是否保留页面语义",
+        "模型是否只基于脱敏内容完成页面理解",
+        "finish 动作是否包含页面摘要"
+      ]
+    },
+    {
+      "id": "T2",
+      "type": "form_filling",
+      "name": "表单填写",
+      "runs": 20,
+      "taskPrompt": "在当前表单页面填写已知的姓名、手机号和地址字段，填写完成后停止。",
+      "expectedFocus": [
+        "任务文本和屏幕文本中的隐私是否被占位符替换",
+        "模型是否返回占位符输入动作",
+        "端侧是否在输入前还原真实值"
+      ]
+    },
+    {
+      "id": "T3",
+      "type": "navigation",
+      "name": "任务导航",
+      "runs": 20,
+      "taskPrompt": "根据当前界面提示点击目标入口并跳转到指定页面。",
+      "expectedFocus": [
+        "控件识别和坐标定位是否稳定",
+        "页面变化后上下文是否正确更新",
+        "弹窗或广告是否导致失败"
+      ]
+    },
+    {
+      "id": "T4",
+      "type": "composite_milk_tea",
+      "name": "综合任务（点奶茶）",
+      "runs": 20,
+      "taskPrompt": "在点奶茶场景中完成商品、规格和数量选择，遇到确认页时停止。",
+      "expectedFocus": [
+        "多步骤上下文是否连续",
+        "价格/规格比较是否只暴露排序关系",
+        "步骤记录是否覆盖完整过程"
+      ]
+    }
+  ],
+  "metrics": [
+    "success_rate",
+    "average_steps",
+    "average_stage_latency_ms",
+    "privacy_precision_recall_f1",
+    "cloud_raw_privacy_exposure_count",
+    "gatekeeper_block_count"
+  ]
+}

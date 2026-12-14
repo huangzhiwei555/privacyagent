@@ -1,0 +1,19 @@
+[
+  {
+    "stepIndex": 1,
+    "annotations": [
+      {
+        "category": "phone",
+        "box": [10, 10, 110, 60],
+        "source": "manual",
+        "placeholder": "PHONE_1"
+      },
+      {
+        "category": "email",
+        "box": [300, 300, 420, 360],
+        "source": "manual",
+        "placeholder": "EMAIL_1"
+      }
+    ]
+  }
+]
