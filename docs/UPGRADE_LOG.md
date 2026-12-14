@@ -162,33 +162,62 @@
 
 | 文件 | 内容 |
 |---|---|
-| `bench/llm_client.py` | 共享 OpenAI 兼容客户端：endpoint 归一化、本地/私网判定、JSON 提取、chat 调用 |
-| `bench/profile_audit.py` | 画像推断攻击：拼接一个 run 的 prompt，让对手模型推断 name/city/phone，对比 GT attributes，输出 AIA |
-| `bench/tests/test_profile_audit.py` | 5 个单测：属性打分、模糊匹配、无 GT、LLM 失败、轨迹截断 |
-| `bench/ground_truth/demo_pages.json` | v2：新增顶层 `attributes`（name/city/phone），供画像审计使用 |
+| ench/llm_client.py | 共享 OpenAI 兼容客户端：endpoint 归一化、本地/私网判定、JSON 提取、chat 调用 |
+| ench/profile_audit.py | 画像推断攻击：拼接一个 run 的 prompt，让对手模型推断 name/city/phone，对比 GT attributes，输出 AIA |
+| ench/tests/test_profile_audit.py | 5 个单测：属性打分、模糊匹配、无 GT、LLM 失败、轨迹截断 |
+| ench/ground_truth/demo_pages.json | v2：新增顶层 ttributes（name/city/phone），供画像审计使用 |
 
 ### 重构
 
-- `leakage_audit.py` 的 `LlmConfig / normalize_endpoint / is_local_endpoint / extract_json / chat` 收敛到 `llm_client.py`，抽取与画像共用同一套安全和解析逻辑。
+- leakage_audit.py 的 LlmConfig / normalize_endpoint / is_local_endpoint / extract_json / chat 收敛到 llm_client.py，抽取与画像共用同一套安全和解析逻辑。
 - 抽取测试保持通过，证明重构未改变行为。
 
 ### 验证
 
 - [x] 单测 **25 passed**（20 + 5）。
-- [x] `python scripts/verify_all.py` → **4/4 checks passed**。
+- [x] python scripts/verify_all.py → **4/4 checks passed**。
 - [ ] **未验证**：真实对手模型 endpoint；本机没有可用 LLM 服务，测试用本地 mock HTTP server。
-- [ ] **未验证**：真实 session 的轨迹长度/格式（fixture 按 `steps.json` 构造）。
+- [ ] **未验证**：真实 session 的轨迹长度/格式（fixture 按 steps.json 构造）。
 
-### 下一轮（Round 8）
+## 2026-12-14 / Round 8 — 首次真正编译通过（Kotlin）
 
-1. **EntityStore Phase 0**：新增 `EntityStore` 包一层 `PrivacyKVStore`，双写、不改行为；先出 Kotlin 接口与最小实现。
-2. **`ActionSink` 接口**：把 `ActionExecutor` 与 AndroidLab/AndroidWorld 的 ADB 动作层解耦，先出接口与适配器骨架。
-3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
-4. **构建验证**：拿到 Android SDK/JDK 后第一时间 `assembleDebug`。
+### 环境
 
+- JDK：Amazon Corretto 17.0.21.1（workspace 	ools/jdk）
+- Android SDK：platform 34 + build-tools 34.0.0 + platform-tools（	ools/android-sdk）
+- Gradle：8.7（wrapper，缓存 	ools/gradle-home）
+- NDK：26.1.10909125 已下载 zip，尚未解压安装
+
+### 新增/修改
+
+| 文件 | 内容 |
+|---|---|
+| scripts/android_env.py | 查找 JDK/SDK；设置 JAVA_HOME / ANDROID_HOME / ANDROID_USER_HOME / GRADLE_USER_HOME；--check/--compile/--assemble |
+| pp/build.gradle.kts | 新增 -PskipNative：只编 Kotlin 时跳过 CMake/NDK；完整 APK 仍走原生构建 |
+| docs/RUNBOOK.md | 增加“离线编译检查”一节 |
+
+### 验证（关键）
+
+`
+./gradlew -PskipNative :app:compileDebugKotlin :privacy-demo-target:compileDebugKotlin --no-daemon
+BUILD SUCCESSFUL in 2m 34s
+33 actionable tasks: 33 executed
+`
+
+- 这是对 Round 1–3 所有 Kotlin 改动（debug intent 入口、坐标空间、文本适配器上下文、mask 按需编码）的**首次真实编译验证**，0 error。
+- 仅剩 deprecation / unused 警告（
+ecycle()、	0、onBackPressed 等），不影响构建。
+- privacy-demo-target 同时编译通过。
+
+### 下一轮（Round 9）
+
+1. **安装 NDK + ssembleDebug**：验证 cmake/llama.cpp 原生构建与 APK 打包。
+2. **EntityStore Phase 0**：新增 EntityStore 包一层 PrivacyKVStore，双写、不改行为。
+3. **ActionSink 接口**：解耦 ActionExecutor 与 benchmark 的 ADB 动作层。
+4. **OCR 常驻化**：读 OCRProcessor 子进程协议，设计一次启动 + stdin/stdout 的改法。
 
 ### 已知风险（累计）
 
-- 没有 `adb`，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。
-- `latest_session.json` 是完成信号；若 App 在 `finish` 前崩溃，bench 会超时（预期行为）。
+- 没有 db，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。
+- latest_session.json 是完成信号；若 App 在 inish 前崩溃，bench 会超时（预期行为）。
 - 任务成功仍是 App 自评，不是外部 evaluator；接 AndroidLab 前不能对外声称「benchmark 成绩」。

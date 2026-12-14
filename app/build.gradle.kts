@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Kotlin-only compile check for CI/lint: `./gradlew -PskipNative :app:compileDebugKotlin`.
+// A full APK still builds llama.cpp through CMake.
+val skipNative = project.hasProperty("skipNative")
+
 android {
     namespace = "com.privacy.agent"
     compileSdk = 34
@@ -17,17 +21,19 @@ android {
             abiFilters += "arm64-v8a"
         }
         externalNativeBuild {
-            cmake {
-                arguments += listOf(
-                    "-DANDROID_STL=c++_shared",
-                    // Keep llama.cpp on the pre-filesystem Android path. The app does not use
-                    // dynamic GGML backends, and this avoids libc++_shared.so symbol mismatches
-                    // with the PaddleOCR native libraries packaged in jniLibs.
-                    "-DANDROID_PLATFORM=android-26",
-                    "-DGGML_NATIVE=OFF",
-                    "-DGGML_VULKAN=OFF"
-                )
-                cppFlags += "-std=c++17"
+            if (!skipNative) {
+                cmake {
+                    arguments += listOf(
+                        "-DANDROID_STL=c++_shared",
+                        // Keep llama.cpp on the pre-filesystem Android path. The app does not use
+                        // dynamic GGML backends, and this avoids libc++_shared.so symbol mismatches
+                        // with the PaddleOCR native libraries packaged in jniLibs.
+                        "-DANDROID_PLATFORM=android-26",
+                        "-DGGML_NATIVE=OFF",
+                        "-DGGML_VULKAN=OFF"
+                    )
+                    cppFlags += "-std=c++17"
+                }
             }
         }
     }
@@ -58,9 +64,11 @@ android {
     }
 
     externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+        if (!skipNative) {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
         }
     }
 

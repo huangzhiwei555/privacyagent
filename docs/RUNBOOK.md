@@ -22,6 +22,18 @@
 sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
 ```
 
+### 1.1 离线编译检查
+
+```bash
+python scripts/android_env.py --check     # 找 JDK/SDK，检查 platform 34 / build-tools 34
+python scripts/android_env.py --compile   # 只编 Kotlin（-PskipNative，不需要 NDK）
+python scripts/android_env.py --assemble  # 完整 APK（需要 NDK）
+```
+
+- `--compile` 使用 `-PskipNative`，跳过 CMake/NDK，适合 CI 和快速回归。
+- Gradle wrapper 的 distribution 与依赖缓存放 `tools/gradle-home`，不写用户目录。
+- 首次运行会把 Gradle 8.7、AGP、Kotlin 依赖下载到该目录。
+
 ---
 
 ## 2. 模型与原生库（必须补，源码包不带）
