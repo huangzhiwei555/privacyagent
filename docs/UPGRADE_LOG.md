@@ -133,9 +133,32 @@
 - [ ] **未验证**：真实 session 的 `readableLog` 格式（fixture 按 `AgentLoop.buildReadableStepLog` 构造）；首次真机跑需抽查。
 - [ ] **未验证**：EntityStore 代码（本轮只出设计稿）；Kotlin 编译仍需 SDK。
 
-### 下一轮（Round 6）
+## 2026-12-14 / Round 6 — 模型资产一键放置 + SHA-256 manifest
 
-1. **EntityStore Phase 0**：新增 `EntityStore` 包一层 `PrivacyKVStore`，双写，不改行为；用 demo 页跑回归。
+### 新增
+
+| 文件 | 内容 |
+|---|---|
+| `scripts/bootstrap_models.py` | 从 `--from-dir` 或单文件参数复制 6 个资产；最小体积校验；SHA-256 manifest；`--check` / `--dry-run` / `--force` |
+| `bench/tests/test_bootstrap_models.py` | 5 个单测：复制+manifest、check 缺失、冲突需 force、缺失源、dry-run |
+| `.gitignore` | 忽略 `bench/tests/_work/` |
+
+### 行为
+
+- 默认拒绝覆盖内容不同的目标文件，必须 `--force`，避免误换权重。
+- 生成的 `assets_manifest.json` 记录每个文件的大小与 SHA-256，可直接作为实验复现的权重版本号。
+- 与 `check_assets.py` 互补：前者负责放置，后者负责运行前自检。
+
+### 验证
+
+- [x] `python scripts/verify_all.py` → **4/4 checks passed**。
+- [x] 单测 **20 passed**（15 + 5）。
+- [x] `bootstrap_models.py --check` 对当前仓库返回非零并列出 6 个缺失项（预期）。
+- [ ] **未验证**：真实权重文件的复制与哈希（本机没有权重）；脚本只用 16B 假文件测过。
+
+### 下一轮（Round 7）
+
+1. **EntityStore Phase 0**：新增 `EntityStore` 包一层 `PrivacyKVStore`，双写、不改行为；先出 Kotlin 接口与最小实现。
 2. **`ActionSink` 接口**：把 `ActionExecutor` 与 AndroidLab/AndroidWorld 的 ADB 动作层解耦，先出接口与适配器骨架。
 3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
 4. **构建验证**：拿到 Android SDK/JDK 后第一时间 `assembleDebug`。

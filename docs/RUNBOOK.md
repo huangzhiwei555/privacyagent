@@ -46,6 +46,30 @@ python scripts/verify_all.py   # py_compile + 单测 + JSON + 资产
 - 拿不到 PP-OCR 也能跑：模型配置页关掉 `PPOCR`，用无障碍节点文本；隐私覆盖会变弱，日志会标明。
 - `llama.cpp` 源码已随包，NDK 会编译出 `libllama-jni.so`；不需要单独装。
 
+### 2.1 一次性放置（推荐）
+
+把文件按下面布局放好，然后让脚本复制、校验、记 SHA-256：
+
+```
+D:\models\
+  HaS_Text_0209_0.6B_Q4\HaS_Text_0209_0.6B_Q4_K_M.gguf
+  has_image_onnx\sensitive_seg_best.onnx
+  ppocr_lite\models\PP-OCRv5_mobile_det.nb
+  ppocr_lite\models\PP-OCRv5_mobile_rec.nb
+  ppocr_lite\models\PP-LCNet_x0_25_textline_ori.nb
+  jniLibs\arm64-v8a\libppocr_demo.so
+```
+
+```bash
+python scripts/bootstrap_models.py --from-dir D:\models
+python scripts/bootstrap_models.py --check        # 只校验
+python scripts/bootstrap_models.py --from-dir D:\models --dry-run
+```
+
+脚本会写出 `assets_manifest.json`（路径、大小、SHA-256），后续论文/复现实验引用这个 manifest 即可。
+
+也可以用单文件参数覆盖：`--has-gguf`、`--has-onnx`、`--ppocr-det/rec/cls`、`--ppocr-so`。
+
 ---
 
 ## 3. 构建与安装
