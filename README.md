@@ -2,6 +2,9 @@
 
 Android 上的端云协同 GUI Agent 原型：截图 → OCR/无障碍感知 → 端侧隐私脱敏 → 掩码图 → 云端/局域网模型决策 → 无障碍执行 → 逐步留证。
 
+- GitHub: https://github.com/huangzhiwei555/privacyagent
+- Release v0.1.0: https://github.com/huangzhiwei555/privacyagent/releases/tag/v0.1.0
+
 本仓库在原始毕设代码基础上做了工程化整理，目标是把它推进成**可复现、可比较、可攻击验证的端侧 Agent testbed**。
 
 ## 现在能做什么

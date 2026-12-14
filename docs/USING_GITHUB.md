@@ -1,7 +1,21 @@
 # 上传到 GitHub
 
-当前仓库已经初始化好本地 git（14 个提交、无 remote），但**没有推送到任何远端**。
-`gh` CLI 没装，也没有你的 GitHub 凭据，所以最后一步需要你授权。
+当前仓库已经上传：
+
+- 仓库：https://github.com/huangzhiwei555/privacyagent （Public，`main` 分支）
+- Release：https://github.com/huangzhiwei555/privacyagent/releases/tag/v0.1.0
+- 本地 remote：`origin` 已指向上述仓库
+
+之后的日常提交流程：
+
+```powershell
+cd "C:\Users\huangzhiwei\Documents\deepseek-harness\default-workspace\materials\src\app\PrivacyAgent"
+git add -A
+git commit -m "your message"
+git push
+```
+
+（若本机 push 弹登录窗口，用 Git Credential Manager / 浏览器授权即可。）
 
 ## 会被上传 / 不会被上传
 
