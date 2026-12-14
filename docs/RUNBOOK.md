@@ -117,6 +117,8 @@ python bench/run.py --all --repeat 20 --baseline on --label baseline
 - `--model-profile <id>`：切到指定模型配置（id 见 App 的模型配置）。
 - `--coordinate-space auto|pixel|normalized_1000`：覆盖坐标解释（会写进当前模型配置）。
 - 结果：`bench/results/<timestamp>/runs.csv`、`summary.md`、每个 run 的 session 归档。
+- `runs.csv` 会带 `device_model / android_version / git_commit`，用于复现。
+- 审计与汇总：`bench/leakage_audit.py`、`bench/pareto.py`（见 `bench/README.md`）。
 - 前提：debug 包 + adb + 设备已授权。
 
 App 端入口（仅 debug 生效）：
@@ -178,6 +180,6 @@ adb exec-out run-as com.privacy.agent tar -cf - files/eval_sessions | tar -xf -
 1. 决策模型在云或局域网，不是手机本地；本仓库的「端侧」指隐私处理。
 2. 文本路线把每个含隐私的 OCR 行替换成 `TEXT_n` 块；块内 `PHONE_1` 的映射只在部分上下文里出现（已在 `PrivacyContextOrchestrator` 补强，仍需联调）。
 3. HaS 目前用简化 prompt，未用满 6 种原子能力；语义召回以规则兜底。
-4. 隐私保护目前是「未观察到明文出站」，不是可证明的非干扰性；攻击评估见 `docs/UPGRADE_LOG.md` 的下一阶段。
+4. 隐私保护目前是「未观察到明文出站」，不是可证明的非干扰性；已提供 `bench/leakage_audit.py`（正则 + LLM 对手）做经验评估。
 5. 会话之间不共享记忆；`PrivacyKVStore.newSession()` 会清空映射。
 6. 任务成功由模型 `finish` + 填表校验决定，不是外部评测器；接 AndroidLab/AndroidWorld 时需要换 evaluator。

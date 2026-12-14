@@ -194,14 +194,41 @@ FIELDS = [
     "run_id", "task_id", "task_name", "label", "baseline", "success",
     "step_count", "avg_step_ms", "avg_ocr_ms", "avg_redact_ms",
     "avg_model_ms", "avg_action_ms", "pii_exposure", "session_id",
-    "note", "started_at",
+    "note", "started_at", "device_model", "android_version", "git_commit",
 ]
+
+
+def _getprop(name: str, device: str | None) -> str:
+    proc = shell(["getprop", name], device=device)
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def collect_manifest(device: str | None) -> dict:
+    commit = ""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if proc.returncode == 0:
+            commit = proc.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return {
+        "device_model": _getprop("ro.product.model", device),
+        "android_version": _getprop("ro.build.version.release", device),
+        "git_commit": commit,
+    }
 
 
 def row_from_summary(run_id: str, task: dict, args: argparse.Namespace,
                      summary: dict | None, session_id: str,
-                     started_at: str, note: str = "") -> dict:
+                     started_at: str, manifest: dict | None = None,
+                     note: str = "") -> dict:
     summary = summary or {}
+    manifest = manifest or {}
     return {
         "run_id": run_id,
         "task_id": task["id"],
@@ -219,6 +246,9 @@ def row_from_summary(run_id: str, task: dict, args: argparse.Namespace,
         "session_id": session_id,
         "note": note,
         "started_at": started_at,
+        "device_model": manifest.get("device_model", ""),
+        "android_version": manifest.get("android_version", ""),
+        "git_commit": manifest.get("git_commit", ""),
     }
 
 
@@ -334,6 +364,12 @@ def main() -> int:
         return 0
 
     require_adb()
+    manifest = collect_manifest(args.device)
+    print(
+        f"device={manifest['device_model'] or '?'} "
+        f"android={manifest['android_version'] or '?'} "
+        f"commit={manifest['git_commit'] or '?'}"
+    )
     if args.apk:
         adb(["install", "-r", str(args.apk)], device=args.device, check=True)
     if args.demo_apk:
@@ -366,6 +402,7 @@ def main() -> int:
                         "coordinate_space": args.coordinate_space,
                         "label": args.label,
                         "started_at": started_at,
+                        "manifest": manifest,
                     },
                     ensure_ascii=False,
                     indent=2,
@@ -393,7 +430,9 @@ def main() -> int:
                 summary = find_summary(dest, session_id)
                 if summary is None:
                     note = "summary.json not found"
-            row = row_from_summary(run_id, task, args, summary, session_id, started_at, note)
+            row = row_from_summary(
+                run_id, task, args, summary, session_id, started_at, manifest, note
+            )
             append_row(csv_path, row)
             rows.append(row)
             print(f"  success={row['success']} steps={row['step_count']} "

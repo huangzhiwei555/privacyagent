@@ -50,9 +50,9 @@ python bench/run.py --all --repeat 20 --baseline on  --label baseline
 - `summary.md`：按任务聚合的成功率/步数/耗时
 - `<task>-<n>/files/eval_sessions/<id>/`：完整 session 归档
 
-CSV 列：`run_id, task_id, task_name, label, baseline, success, step_count, avg_step_ms, avg_ocr_ms, avg_redact_ms, avg_model_ms, avg_action_ms, pii_exposure, session_id, note, started_at`
+CSV 列：`run_id, task_id, task_name, label, baseline, success, step_count, avg_step_ms, avg_ocr_ms, avg_redact_ms, avg_model_ms, avg_action_ms, pii_exposure, session_id, note, started_at, device_model, android_version, git_commit`
 
-每个 run 目录还会写 `run_meta.json`（任务、page、baseline），供审计脚本使用。
+每个 run 目录还会写 `run_meta.json`（任务、page、baseline、设备与 commit），供审计与复现使用。
 
 ## 泄漏审计（v0）
 
@@ -67,7 +67,27 @@ python bench/leakage_audit.py --session bench/results/.../T01-01 --page 3
 - 同时统计正则命中（手机号/邮箱/身份证/银行卡/订单号）、守门拦截数、App 自报的 exposure 数。
 - ground truth 在 `bench/ground_truth/demo_pages.json`，目前覆盖 demo App 的 6 个页面。
 
-限制：v0 是「已知值 + 正则」匹配，不做 LLM 抽取/画像；只对 demo 页面有 ground truth。真实 App 需要先标注。
+限制：默认模式是「已知值 + 正则」；LLM 抽取需显式开启（见下）。目前只对 demo 页面有 ground truth，真实 App 需要先标注。
+
+### LLM 对手模式
+
+```bash
+python bench/leakage_audit.py --results bench/results/<timestamp> \
+  --llm-endpoint http://127.0.0.1:8000/v1 --llm-model qwen3-8b
+```
+
+- 每一步把 prompt 发给对手模型，要求只输出 JSON 的 PII 列表；再与 ground truth 模糊匹配。
+- 指标：`llm_recall`（GT 被抽出的比例）、`llm_precision`（抽出的值里有多少是 GT）。
+- 默认只允许 localhost/私网地址；公网 endpoint 需显式 `--allow-remote`（会把可能含 PII 的 prompt 发出去）。
+- 默认每 session 最多 8 次调用，`--llm-max-steps 0` 可放开。
+
+## 隐私-效用汇总
+
+```bash
+python bench/pareto.py --results bench/results/<timestamp>
+```
+
+把 `runs.csv` 的成功率/耗时与 `leakage.json` 的 ASR/recall 合成一张表，输出 `pareto.csv`、`pareto.md`。
 
 跑测试：
 

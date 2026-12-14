@@ -89,12 +89,37 @@
 - [ ] **未编译**：本机无 Android SDK/JDK；需 `assembleDebug` 确认。
 - [ ] 未在真机验证点按位置。
 
-### 下一轮（Round 4）
+## 2026-12-14 / Round 4 — LLM 对手 + 隐私-效用汇总 + run manifest
 
-1. **LLM 对手**：`leakage_audit --llm-endpoint`，做抽取/画像，不再只靠正则。
-2. **run manifest 扩展**：device / commit / model / toggles 写进 CSV。
-3. **OCR 常驻化调研**：测子进程启动占比。
-4. **EntityStore 设计稿**：先出接口与迁移路径。
+### 新增
+
+| 文件 | 内容 |
+|---|---|
+| `bench/leakage_audit.py` | 新增 LLM 对手模式：每步 prompt 发给 OpenAI 兼容模型，要求输出 JSON PII 列表；与 ground truth 做精确/包含/相似度匹配；记录 recall/precision/errors |
+| `bench/pareto.py` | 把 `runs.csv` 与 `leakage.json` 合成一张隐私-效用表，输出 `pareto.csv`/`pareto.md` |
+| `bench/run.py` | `runs.csv` 与 `run_meta.json` 增加 `device_model / android_version / git_commit` |
+| `bench/tests/test_llm_audit.py` | 本地 mock HTTP server，测端点归一化、JSON 解析、抽取打分、失败降级 |
+| `bench/tests/test_pareto.py` | 测 join、聚合、缺失审计、布尔解析 |
+
+### 安全约束
+
+- LLM 审计默认只允许 localhost / 私网 endpoint；公网需 `--allow-remote`。
+- 每 session 默认最多 8 次 LLM 调用（`--llm-max-steps`）。
+- 单步失败不会中断审计，计入 `llm_errors` 并保留正则结果。
+
+### 验证
+
+- [x] `python -m unittest discover -s bench/tests -v` → **11 passed**。
+- [x] fixtures 端到端：`leakage_audit` → `pareto`，baseline ASR 42.9%、privacy ASR 0%，CSV/Markdown 正常。
+- [x] `pareto` 兼容带 BOM 的 CSV（Excel/PowerShell 产物）。
+- [ ] **未验证**：真实设备 bench、真实 LLM endpoint、Kotlin 编译（本机无 SDK/adb）。
+
+### 下一轮（Round 5）
+
+1. **EntityStore 设计稿 + 迁移路径**：统一 task/OCR/a11y/vision 的实体 ID，替换 `(value, category)` 键。
+2. **OCR 常驻化 profiling**：先写解析器，量出 `step_data` 里截图/OCR/脱敏/模型/执行的占比。
+3. **AndroidLab 适配 spike**：定义 `ActionSink` 接口与 ADB 适配器边界，不追全量任务。
+4. **构建验证**：拿到 Android SDK/JDK 后第一时间 `assembleDebug`。
 
 
 ### 已知风险（累计）
