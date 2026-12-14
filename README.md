@@ -28,7 +28,6 @@ python scripts/bootstrap_models.py --from-dir D:\models
 # 2. 安装
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r privacy-demo-target/build/outputs/apk/debug/privacy-demo-target-debug.apk
-
 # 3. 设备上开启无障碍，配置模型，然后跑
 python bench/run.py --list
 python bench/run.py --task T01 --repeat 3 --dry-run
