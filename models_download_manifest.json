@@ -8,7 +8,7 @@
     },
     {
       "key": "has_image_pt",
-      "path": "C:\\Users\\huangzhiwei\\Documents\\deepseek-harness\\default-workspace\\tools\\models\\HaS_Image_0209_FP32\\sensitive_seg_best.pt",
+      "path": "tools\\models\\HaS_Image_0209_FP32\\sensitive_seg_best.pt",
       "size": 124831393,
       "sha256": "895718bd731c3f06a2991175dbc0f214931b7edcc1bf92b83d3e2260fd1455c4"
     }

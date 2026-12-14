@@ -72,10 +72,12 @@ def target_for(model: dict, repo: Path) -> Path:
 
 
 def display_path(target: Path, repo: Path) -> str:
-    try:
-        return str(target.relative_to(repo))
-    except ValueError:
-        return str(target)
+    for base in (repo, WORKSPACE):
+        try:
+            return str(target.relative_to(base))
+        except ValueError:
+            continue
+    return str(target)
 
 
 def download(model: dict, target: Path, timeout: float) -> bool:

@@ -45,6 +45,7 @@ python bench/run.py --task T01 --repeat 3 --dry-run
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | 环境、模型资产、构建、权限、配置、五级冒烟、评测、排障 |
 | [docs/UPGRADE_LOG.md](docs/UPGRADE_LOG.md) | 每轮改了什么、验证到哪、下一轮计划 |
 | [docs/ENTITY_STORE.md](docs/ENTITY_STORE.md) | 统一实体模型的设计、表结构、迁移阶段与验收标准 |
+| [docs/USING_GITHUB.md](docs/USING_GITHUB.md) | 如何把本地上传到 GitHub（含 Private 建议与排除项） |
 | [bench/README.md](bench/README.md) | 任务格式、runner 参数、结果字段、当前限制 |
 
 ## 目录
