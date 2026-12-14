@@ -263,6 +263,42 @@ BUILD SUCCESSFUL in 57s
 3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
 4. **模型资产 + 真机 smoke**：权重到位后跑 `bootstrap_models.py --check` 与五级冒烟。
 
+## 2026-12-14 / Round 10 — EntityStore 接线 + 外部评测器
+
+### EntityStore 接线
+
+| 文件 | 改动 |
+|---|---|
+| `privacy/PrivacyProcessor.kt` | `entity_store_enabled` 开关（默认关）；把文本/视觉区域 `observe` 进 `EntityStore`；`process(..., step)` |
+| `privacy/PrivacyPipeline.kt` | `process(snapshot, step)` 透传 |
+| `agent/AgentLoop.kt` | 调用时传入当前 step |
+
+- 开启后只写内存，不改变 prompt、占位符或执行路径；默认关闭。
+- 编译验证：`BUILD SUCCESSFUL in 2m 26s`。
+
+### 外部评测器
+
+| 文件 | 内容 |
+|---|---|
+| `bench/evaluate.py` | `app` / `demo` / `command` 三种评测模式；命令模式支持退出码与 JSON `{success, score}` |
+| `bench/run.py` | 新增 `--evaluator`、`--evaluator-cmd`、`--evaluator-timeout`；CSV 增加 `evaluator`、`score`；run_meta 记录 evaluator |
+| `bench/tests/test_evaluate.py` | 7 个单测：demo 表单/分析/空轨迹、app 模式、命令 JSON、退出码、超时 |
+
+### 验证
+
+- [x] Python 单测 **32 passed**（25 + 7）。
+- [x] `:app:compileDebugKotlin` 通过（EntityStore 接线）。
+- [x] `bench/run.py --task T01 --dry-run --evaluator demo` 输出包含 evaluator。
+- [ ] **未验证**：真机上开启 `entity_store_enabled` 的运行时行为；当前没有设备/权重。
+- [ ] **未验证**：外部 evaluator 与 AndroidLab/AndroidWorld 的实际对接。
+
+### 下一轮（Round 11）
+
+1. **EntityStore 双写**：开启时同时写 `PrivacyKVStore`，加 debug extra / UI 开关，跑回归。
+2. **`ActionSink` 接口**：解耦 `ActionExecutor` 与 benchmark 的 ADB 动作层。
+3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
+4. **模型资产 + 真机 smoke**：权重到位后跑五级冒烟。
+
 ### 已知风险（累计）
 
 - 没有 adb 设备，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。

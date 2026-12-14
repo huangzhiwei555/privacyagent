@@ -324,7 +324,7 @@ class AgentLoop(
                 waitIfPaused()
                 throwIfStopped()
                 updateProgressOverlay("第${step}/$maxTotalSteps 步：端侧隐私脱敏和图像检测")
-                val privacyFrame = privacyPipeline.process(snapshot)
+                val privacyFrame = privacyPipeline.process(snapshot, step)
                 throwIfStopped()
                 val privacyResult = privacyFrame.privacyResult
                 val redactMs = privacyFrame.redactMs

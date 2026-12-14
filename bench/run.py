@@ -37,6 +37,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from evaluate import evaluate_session
+
 REPO = Path(__file__).resolve().parent.parent
 BENCH = REPO / "bench"
 DEFAULT_TASKS = BENCH / "tasks" / "tasks.json"
@@ -195,6 +197,7 @@ FIELDS = [
     "step_count", "avg_step_ms", "avg_ocr_ms", "avg_redact_ms",
     "avg_model_ms", "avg_action_ms", "pii_exposure", "session_id",
     "note", "started_at", "device_model", "android_version", "git_commit",
+    "evaluator", "score",
 ]
 
 
@@ -226,16 +229,19 @@ def collect_manifest(device: str | None) -> dict:
 def row_from_summary(run_id: str, task: dict, args: argparse.Namespace,
                      summary: dict | None, session_id: str,
                      started_at: str, manifest: dict | None = None,
+                     evaluation: dict | None = None,
                      note: str = "") -> dict:
     summary = summary or {}
     manifest = manifest or {}
+    evaluation = evaluation or {}
+    success = bool(evaluation.get("success", summary.get("taskSuccess", False)))
     return {
         "run_id": run_id,
         "task_id": task["id"],
         "task_name": task["name"],
         "label": args.label,
         "baseline": args.baseline,
-        "success": bool(summary.get("taskSuccess", False)),
+        "success": success,
         "step_count": summary.get("stepCount", 0),
         "avg_step_ms": round(float(summary.get("averageStepMs", 0.0)), 1),
         "avg_ocr_ms": round(float(summary.get("averageOcrMs", 0.0)), 1),
@@ -249,6 +255,8 @@ def row_from_summary(run_id: str, task: dict, args: argparse.Namespace,
         "device_model": manifest.get("device_model", ""),
         "android_version": manifest.get("android_version", ""),
         "git_commit": manifest.get("git_commit", ""),
+        "evaluator": args.evaluator,
+        "score": evaluation.get("score", 1.0 if success else 0.0),
     }
 
 
@@ -325,7 +333,7 @@ def dry_run(tasks: list[dict], cfg: dict, args: argparse.Namespace) -> None:
         print(f"[{task['id']}] {task['name']}")
         print(f"  adb shell {demo_cmd}")
         print(f"  adb shell {agent_cmd}")
-        print(f"  # poll {SESSION_MARKER}, timeout={task.get('timeout_s', args.timeout)}s")
+        print(f"  # evaluator={args.evaluator}, poll {SESSION_MARKER}, timeout={task.get('timeout_s', args.timeout)}s")
 
 
 def main() -> int:
@@ -344,6 +352,10 @@ def main() -> int:
     parser.add_argument("--coordinate-space", choices=["auto", "pixel", "normalized_1000"],
                         help="override coordinate interpretation for this run")
     parser.add_argument("--label", default="", help="free-form label written to the CSV")
+    parser.add_argument("--evaluator", choices=["app", "demo", "command"], default="app",
+                        help="app=summary.taskSuccess, demo=heuristic, command=external script")
+    parser.add_argument("--evaluator-cmd", help="shell command for --evaluator command")
+    parser.add_argument("--evaluator-timeout", type=float, default=60.0)
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
     parser.add_argument("--apk", type=Path, help="install agent apk before running")
     parser.add_argument("--demo-apk", type=Path, help="install demo apk before running")
@@ -401,6 +413,7 @@ def main() -> int:
                         "model_profile": args.model_profile,
                         "coordinate_space": args.coordinate_space,
                         "label": args.label,
+                        "evaluator": args.evaluator,
                         "started_at": started_at,
                         "manifest": manifest,
                     },
@@ -430,8 +443,17 @@ def main() -> int:
                 summary = find_summary(dest, session_id)
                 if summary is None:
                     note = "summary.json not found"
+            evaluation = evaluate_session(
+                run_dir,
+                summary,
+                args.evaluator,
+                args.evaluator_cmd,
+                args.evaluator_timeout,
+            )
+            if not evaluation.get("success") and evaluation.get("detail") and not note:
+                note = str(evaluation["detail"])[:200]
             row = row_from_summary(
-                run_id, task, args, summary, session_id, started_at, manifest, note
+                run_id, task, args, summary, session_id, started_at, manifest, evaluation, note
             )
             append_row(csv_path, row)
             rows.append(row)

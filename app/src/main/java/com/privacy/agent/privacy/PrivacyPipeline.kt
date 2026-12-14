@@ -31,13 +31,13 @@ class PrivacyPipeline(
         processor.initModels(onProgress, shouldAbort)
     }
 
-    suspend fun process(snapshot: ScreenSnapshot): Frame {
+    suspend fun process(snapshot: ScreenSnapshot, step: Int? = null): Frame {
         if (baselineMode) {
             return processBaseline(snapshot)
         }
         val redactStartMs = System.currentTimeMillis()
         val privacyResult = withContext(Dispatchers.Default) {
-            processor.process(snapshot.ocrResults, snapshot.screenshot)
+            processor.process(snapshot.ocrResults, snapshot.screenshot, step)
         }
         val redactMs = System.currentTimeMillis() - redactStartMs
 

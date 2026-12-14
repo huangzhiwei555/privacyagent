@@ -33,6 +33,10 @@ class PrivacyProcessor(private val context: Context) {
     private val ruleRedactor = RuleBasedRedactor(kvStore)
     private val hasTextRedactor = HaSTextRedactor(context, kvStore)
     private val hasYoloDetector = HaSYoloDetector(context)
+    private val entityStore = EntityStore()
+    private val entityStoreEnabled = context
+        .getSharedPreferences("privacy_agent", Context.MODE_PRIVATE)
+        .getBoolean("entity_store_enabled", false)
 
     private var sessionId: String = ""
     private var textBlockCounter = 0
@@ -59,7 +63,7 @@ class PrivacyProcessor(private val context: Context) {
         )
     }
 
-    fun process(ocrResults: List<OCRResult>, screenshot: Bitmap): PrivacyResult {
+    fun process(ocrResults: List<OCRResult>, screenshot: Bitmap, step: Int? = null): PrivacyResult {
         val allRegions = mutableListOf<MaskedRegion>()
         val visualTextBlocks = mutableListOf<MaskedRegion>()
         val textBlockBindings = linkedMapOf<String, String>()
@@ -178,6 +182,10 @@ class PrivacyProcessor(private val context: Context) {
             )
         } else {
             screenshot
+        }
+
+        if (entityStoreEnabled) {
+            observeEntities(allRegions, visualRegions, step)
         }
 
         return PrivacyResult(
@@ -363,10 +371,56 @@ class PrivacyProcessor(private val context: Context) {
 
     fun newSession() {
         sessionId = kvStore.newSession()
+        entityStore.newSession()
         PlaceholderFormatter.reset()
         ruleRedactor.reset()
         hasTextRedactor.reset()
     }
+
+    fun entitySnapshot(): List<Entity> =
+        if (entityStoreEnabled) entityStore.entities() else emptyList()
+
+    private fun observeEntities(
+        regions: List<MaskedRegion>,
+        visualRegions: List<MaskedRegion>,
+        step: Int?
+    ) {
+        regions.forEach { region ->
+            val value = region.originalText.trim()
+            if (value.isEmpty()) return@forEach
+            entityStore.observe(
+                EntityCandidate(
+                    type = region.category,
+                    value = value,
+                    modality = Modality.OCR,
+                    box = region.boundingBox?.let(::boxList),
+                    step = step,
+                    source = "pipeline"
+                )
+            )
+        }
+        visualRegions.forEach { region ->
+            val className = region.category.removePrefix("visual:")
+            if (className.isEmpty()) return@forEach
+            entityStore.observe(
+                EntityCandidate(
+                    type = "visual:$className",
+                    value = className,
+                    modality = Modality.VISION,
+                    box = region.boundingBox?.let(::boxList),
+                    step = step,
+                    source = "yolo"
+                )
+            )
+        }
+    }
+
+    private fun boxList(box: android.graphics.RectF): List<Int> = listOf(
+        box.left.toInt(),
+        box.top.toInt(),
+        box.right.toInt(),
+        box.bottom.toInt()
+    )
 
     fun clearSession() {
         newSession()

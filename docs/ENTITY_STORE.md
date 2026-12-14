@@ -1,6 +1,6 @@
 # EntityStore 设计稿
 
-> 状态（2026-12-14）：Phase 0 已实现为纯 JVM 的 `EntityStore` + 10 个单测（全部通过）；尚未接入 `PrivacyProcessor`。
+> 状态（2026-12-14）：Phase 0 已实现为纯 JVM 的 `EntityStore` + 10 个单测（全部通过）；已以 `entity_store_enabled` 开关接入 `PrivacyProcessor`（默认关、只观察不改行为）。
 
 > 目标：把「实体」变成一等公民。现在同一份隐私值在任务文本、OCR、无障碍节点、掩码图里各有一份表示，靠 `(value, category)` 临时对齐；一旦要做跨模态一致性、攻击评估、记忆，就会散架。
 

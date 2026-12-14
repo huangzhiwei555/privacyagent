@@ -100,6 +100,22 @@ python bench/profile_audit.py --results bench/results/<timestamp> \
 - 与 `ground_truth.demo_pages.json` 的 `attributes` 对比，输出 **AIA**（属性推断准确率）；
 - 输出 `profile.json`、`profile.md`；同样默认只允许本地/私网 endpoint。
 
+## 外部评测器
+
+默认用 App 自己的 `summary.taskSuccess`。要接 AndroidLab/AndroidWorld 或自定义判定：
+
+```bash
+python bench/run.py --task T01 --evaluator demo
+python bench/run.py --task T01 --evaluator command \
+  --evaluator-cmd "python my_judge.py"
+```
+
+- `app`：`summary.taskSuccess`（默认）。
+- `demo`：对 demo App 的启发式判定（表单看成功 input、分析看 finish、导航看成功 tap）。
+- `command`：执行 shell 命令；退出码 0 视为成功，或最后一行输出 `{"success": true, "score": 0.8}`。
+- 评测器可通过 `SESSION_DIR` / `RUN_ID` 环境变量拿到 session 目录。
+- `runs.csv` 增加 `evaluator`、`score` 两列。
+
 ## 时序与失败分析
 
 ```bash
