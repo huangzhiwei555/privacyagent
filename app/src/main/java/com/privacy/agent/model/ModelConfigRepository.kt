@@ -146,6 +146,10 @@ object ModelConfigRepository {
             .putFloat(ModelRequestOptions.KEY_FREQUENCY_PENALTY, profile.frequencyPenalty.toFloat())
             .putBoolean(ModelRequestOptions.KEY_SUPPORTS_VISION, profile.supportsVision)
             .putBoolean(ModelRequestOptions.KEY_ENABLE_AUTOGLM_PROTOCOL, profile.enableAutoGlmProtocol)
+            .putString(
+                ModelRequestOptions.KEY_COORDINATE_SPACE,
+                ModelRequestOptions.normalizeCoordinateSpace(profile.coordinateSpace)
+            )
             .apply()
     }
 

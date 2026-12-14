@@ -1,0 +1,8 @@
+[
+  {
+    "stepIndex": 1,
+    "modelInput": "当前可交互元素：姓名 张明远，手机号 19977776666，邮箱 zhang.mingyuan@example.com，请分析页面。",
+    "gatekeeperEvents": [],
+    "cloudRawPrivacyExposureCount": 3
+  }
+]

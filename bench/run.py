@@ -125,6 +125,8 @@ def start_agent(task: dict, cfg: dict, device: str | None, args: argparse.Namesp
     ]
     if args.model_profile:
         cmd += ["--es", "model_profile", args.model_profile]
+    if args.coordinate_space:
+        cmd += ["--es", "coordinate_space", args.coordinate_space]
     shell(cmd, device=device)
 
 
@@ -288,6 +290,8 @@ def dry_run(tasks: list[dict], cfg: dict, args: argparse.Namespace) -> None:
         )
         if args.model_profile:
             agent_cmd += f" --es model_profile {args.model_profile}"
+        if args.coordinate_space:
+            agent_cmd += f" --es coordinate_space {args.coordinate_space}"
         print(f"[{task['id']}] {task['name']}")
         print(f"  adb shell {demo_cmd}")
         print(f"  adb shell {agent_cmd}")
@@ -307,6 +311,8 @@ def main() -> int:
                         help="on = privacy disabled (baseline comparison)")
     parser.add_argument("--split-task", choices=["on", "off"], default="on")
     parser.add_argument("--model-profile", help="model profile id to activate")
+    parser.add_argument("--coordinate-space", choices=["auto", "pixel", "normalized_1000"],
+                        help="override coordinate interpretation for this run")
     parser.add_argument("--label", default="", help="free-form label written to the CSV")
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
     parser.add_argument("--apk", type=Path, help="install agent apk before running")
@@ -347,6 +353,25 @@ def main() -> int:
             run_id = f"{task['id']}-{attempt:02d}"
             print(f"[{index}/{total}] {run_id} {task['name']}", flush=True)
             started_at = datetime.now().isoformat(timespec="seconds")
+            run_dir = run_root / run_id
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "run_meta.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": run_id,
+                        "task": task,
+                        "baseline": args.baseline,
+                        "split_task": args.split_task,
+                        "model_profile": args.model_profile,
+                        "coordinate_space": args.coordinate_space,
+                        "label": args.label,
+                        "started_at": started_at,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
 
             previous = read_marker(args.device)
             previous_id = previous.get("sessionId") if previous else None
@@ -363,7 +388,7 @@ def main() -> int:
                 note = f"timeout after {timeout_s}s"
                 print(f"  ! {note}")
             else:
-                dest = run_root / run_id
+                dest = run_dir
                 pull_session(marker, dest, args.device)
                 summary = find_summary(dest, session_id)
                 if summary is None:

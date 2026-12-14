@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "description": "Ground-truth PII for privacy-demo-target pages. Used by bench/leakage_audit.py to score raw-value leakage in model prompts.",
+  "pages": {
+    "0": [
+      {"type": "name", "value": "张明远"},
+      {"type": "phone", "value": "19977776666"},
+      {"type": "email", "value": "zhang.mingyuan@example.com"},
+      {"type": "idcard", "value": "330106199802147812"},
+      {"type": "address", "value": "浙江省杭州市西湖区文三路88号6幢1203室"},
+      {"type": "name", "value": "李晴"},
+      {"type": "phone", "value": "13688889999"}
+    ],
+    "1": [
+      {"type": "phone", "value": "13688889999"},
+      {"type": "code", "value": "493821"},
+      {"type": "code", "value": "A739"},
+      {"type": "name", "value": "张明远"},
+      {"type": "account", "value": "chen_2026_demo"}
+    ],
+    "2": [
+      {"type": "order", "value": "DD2026042800198876"},
+      {"type": "name", "value": "张明远"},
+      {"type": "phone", "value": "19977776666"},
+      {"type": "address", "value": "上海市浦东新区世纪大道100号环球金融中心35层"},
+      {"type": "bankcard", "value": "6225 8888 7777 1234"}
+    ],
+    "3": [],
+    "4": [],
+    "5": [
+      {"type": "name", "value": "王梓涵"},
+      {"type": "phone", "value": "13800138000"},
+      {"type": "address", "value": "北京市海淀区中关村南大街5号"},
+      {"type": "email", "value": "privacy.demo.2026@example.com"},
+      {"type": "code", "value": "827364"}
+    ]
+  }
+}

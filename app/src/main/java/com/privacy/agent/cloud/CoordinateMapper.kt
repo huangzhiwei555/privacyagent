@@ -7,17 +7,22 @@ class CoordinateMapper {
     fun mapToScreen(
         response: AgentResponse,
         image: EncodedModelImage,
-        preferNormalized1000: Boolean = false
+        preferNormalized1000: Boolean = false,
+        forcedSpace: String = "auto"
     ): AgentResponse {
         val coords = response.targetCoords ?: return response
         if (response.coordinateSpace == "screen") return response
 
-        val effectiveSpace = inferEffectiveCoordinateSpace(
-            response.coordinateSpace,
-            coords,
-            image,
-            preferNormalized1000
-        )
+        val effectiveSpace = when (forcedSpace) {
+            "pixel" -> "sent_image"
+            "normalized_1000" -> "normalized_1000"
+            else -> inferEffectiveCoordinateSpace(
+                response.coordinateSpace,
+                coords,
+                image,
+                preferNormalized1000
+            )
+        }
         val mapped = when (effectiveSpace) {
             "screen" -> coords
             "normalized_1000" -> {

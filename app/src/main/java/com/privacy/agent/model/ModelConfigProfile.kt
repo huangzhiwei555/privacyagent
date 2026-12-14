@@ -13,7 +13,12 @@ data class ModelConfigProfile(
     val topP: Double = ModelRequestOptions.DEFAULT_TOP_P,
     val frequencyPenalty: Double = ModelRequestOptions.DEFAULT_FREQUENCY_PENALTY,
     val supportsVision: Boolean = ModelRequestOptions.DEFAULT_SUPPORTS_VISION,
-    val enableAutoGlmProtocol: Boolean = ModelRequestOptions.DEFAULT_ENABLE_AUTOGLM_PROTOCOL
+    val enableAutoGlmProtocol: Boolean = ModelRequestOptions.DEFAULT_ENABLE_AUTOGLM_PROTOCOL,
+    /**
+     * How to interpret model coordinates: auto / pixel / normalized_1000.
+     * null keeps the legacy heuristic in CoordinateMapper.
+     */
+    val coordinateSpace: String? = null
 ) {
     val routeLabel: String
         get() = when {

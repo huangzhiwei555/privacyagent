@@ -8,7 +8,8 @@ data class ModelRequestOptions(
     val topP: Double = DEFAULT_TOP_P,
     val frequencyPenalty: Double = DEFAULT_FREQUENCY_PENALTY,
     val supportsVision: Boolean = DEFAULT_SUPPORTS_VISION,
-    val enableAutoGlmProtocol: Boolean = DEFAULT_ENABLE_AUTOGLM_PROTOCOL
+    val enableAutoGlmProtocol: Boolean = DEFAULT_ENABLE_AUTOGLM_PROTOCOL,
+    val coordinateSpace: String = DEFAULT_COORDINATE_SPACE
 ) {
     companion object {
         const val KEY_API_PROVIDER = "api_provider"
@@ -18,6 +19,7 @@ data class ModelRequestOptions(
         const val KEY_FREQUENCY_PENALTY = "frequency_penalty"
         const val KEY_SUPPORTS_VISION = "supports_vision"
         const val KEY_ENABLE_AUTOGLM_PROTOCOL = "enable_autoglm_protocol"
+        const val KEY_COORDINATE_SPACE = "coordinate_space"
 
         const val DEFAULT_MAX_TOKENS = 10000
         const val DEFAULT_TEMPERATURE = 0.0
@@ -25,6 +27,14 @@ data class ModelRequestOptions(
         const val DEFAULT_FREQUENCY_PENALTY = 0.2
         const val DEFAULT_SUPPORTS_VISION = true
         const val DEFAULT_ENABLE_AUTOGLM_PROTOCOL = false
+        const val DEFAULT_COORDINATE_SPACE = "auto"
+
+        val VALID_COORDINATE_SPACES = setOf("auto", "pixel", "normalized_1000")
+
+        fun normalizeCoordinateSpace(value: String?): String {
+            val normalized = value?.trim()?.lowercase().orEmpty()
+            return if (normalized in VALID_COORDINATE_SPACES) normalized else DEFAULT_COORDINATE_SPACE
+        }
 
         fun fromPreferences(context: Context): ModelRequestOptions {
             val activeProfile = runCatching { ModelConfigRepository.getActiveProfile(context) }.getOrNull()
@@ -43,6 +53,9 @@ data class ModelRequestOptions(
                 enableAutoGlmProtocol = prefs.getBoolean(
                     KEY_ENABLE_AUTOGLM_PROTOCOL,
                     DEFAULT_ENABLE_AUTOGLM_PROTOCOL
+                ),
+                coordinateSpace = normalizeCoordinateSpace(
+                    prefs.getString(KEY_COORDINATE_SPACE, DEFAULT_COORDINATE_SPACE)
                 )
             )
         }
@@ -54,7 +67,8 @@ data class ModelRequestOptions(
                 topP = profile.topP,
                 frequencyPenalty = profile.frequencyPenalty,
                 supportsVision = profile.supportsVision,
-                enableAutoGlmProtocol = profile.enableAutoGlmProtocol
+                enableAutoGlmProtocol = profile.enableAutoGlmProtocol,
+                coordinateSpace = normalizeCoordinateSpace(profile.coordinateSpace)
             )
         }
     }

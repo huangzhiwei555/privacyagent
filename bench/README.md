@@ -36,6 +36,7 @@ python bench/run.py --all --repeat 20 --baseline on  --label baseline
 | `--repeat N` | 每个任务重复次数 |
 | `--baseline on` | 关闭隐私（原图/原文直传），做对照 |
 | `--model-profile <id>` | 切到指定模型配置 |
+| `--coordinate-space auto\|pixel\|normalized_1000` | 覆盖坐标解释 |
 | `--label` | 写入 CSV 的标签，建议写模型名 |
 | `--timeout` | 单次超时（任务内 `timeout_s` 优先） |
 | `--dry-run` | 只打印 adb 命令 |
@@ -50,6 +51,30 @@ python bench/run.py --all --repeat 20 --baseline on  --label baseline
 - `<task>-<n>/files/eval_sessions/<id>/`：完整 session 归档
 
 CSV 列：`run_id, task_id, task_name, label, baseline, success, step_count, avg_step_ms, avg_ocr_ms, avg_redact_ms, avg_model_ms, avg_action_ms, pii_exposure, session_id, note, started_at`
+
+每个 run 目录还会写 `run_meta.json`（任务、page、baseline），供审计脚本使用。
+
+## 泄漏审计（v0）
+
+```bash
+python bench/leakage_audit.py --results bench/results/<timestamp>
+python bench/leakage_audit.py --session bench/results/.../T01-01 --page 3
+```
+
+输出 `leakage.json` 和 `leakage.md`：
+
+- **ASR**：ground-truth 实体中，至少一次出现在模型 prompt 里的比例。
+- 同时统计正则命中（手机号/邮箱/身份证/银行卡/订单号）、守门拦截数、App 自报的 exposure 数。
+- ground truth 在 `bench/ground_truth/demo_pages.json`，目前覆盖 demo App 的 6 个页面。
+
+限制：v0 是「已知值 + 正则」匹配，不做 LLM 抽取/画像；只对 demo 页面有 ground truth。真实 App 需要先标注。
+
+跑测试：
+
+```bash
+python -m unittest discover -s bench/tests -v
+```
+
 
 ## 任务格式
 

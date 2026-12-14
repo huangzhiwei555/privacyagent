@@ -1,0 +1,6 @@
+{
+  "run_id": "T02-02",
+  "task": {"id": "T02", "name": "个人资料-页面分析", "page": 0},
+  "baseline": "off",
+  "label": "fixture"
+}

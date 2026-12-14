@@ -37,17 +37,67 @@
 - [ ] **未验证**：Gradle 构建与真机运行。本机没有 Android SDK / JDK / adb，需要在一台装好环境的机器上跑。
 - [ ] **未验证**：Kotlin 改动的编译。改动均为局部、无新依赖，但仍需 `assembleDebug` 确认。
 
-### 下一轮（Round 2）
+---
 
-优先级从高到低：
+## 2026-12-14 / Round 2 — 泄漏审计 v0
 
-1. **坐标系显式化**：`ModelConfigProfile` 增加 `coordinateSpace`（auto / pixel / normalized_1000），打通 `ModelConfigActivity`、`ModelRequestOptions`、`CoordinateMapper`。
-2. **`leakage_audit` v0**：读 `steps.json` + `logs.txt`，用对手 LLM 做抽取/画像/关联，输出 `leakage.json`；先支持离线跑。
-3. **run manifest**：bench 侧记录 device / commit / model / toggles，写进 `runs.csv`。
-4. **OCR 常驻化调研**：测 `ProcessBuilder` 启动占比，给出常驻协议设计。
-5. **EntityStore 设计稿**：先出接口与迁移路径，不动现有 KVStore。
+### 代码/工具
 
-### 已知风险
+| 文件 | 内容 |
+|---|---|
+| `bench/ground_truth/demo_pages.json` | demo App 6 个页面的 ground-truth PII（姓名/手机/邮箱/身份证/地址/验证码/订单/银行卡） |
+| `bench/leakage_audit.py` | 读 `steps.json` 的 `modelInput`，算 ASR、正则命中、守门拦截；输出 `leakage.json` + `leakage.md` |
+| `bench/tests/test_leakage_audit.py` | 3 个单测：泄漏样本、干净样本、归一化（全角/分隔符） |
+| `bench/tests/fixtures/` | 两个最小 session 样本 |
+| `bench/run.py` | 每个 run 目录写 `run_meta.json`（task/page/baseline），供审计关联 |
+
+### 验证
+
+- [x] `python -m unittest discover -s bench/tests -v` → 3 passed。
+- [x] fixtures 审计：leaky ASR 3/7，clean ASR 0/7。
+- [ ] 未在真实 bench 结果上跑（需要设备）。
+
+### 为什么先做这个
+
+「隐私保护」不能只靠「prompt 里没看到原文」这种主观判断。先把 ASR 做成一个可重复的数字，后面换模型、换策略才有对照。
+
+## 2026-12-14 / Round 3 — 坐标系显式化
+
+### 改动
+
+| 文件 | 内容 |
+|---|---|
+| `ModelConfigProfile.kt` | 新增 `coordinateSpace: String?`（null = 沿用旧启发式） |
+| `ModelRequestOptions.kt` | 新增 `coordinateSpace`、`KEY_COORDINATE_SPACE`、`normalizeCoordinateSpace()`；从 profile/prefs 读取 |
+| `CoordinateMapper.kt` | `mapToScreen(..., forcedSpace)`：`pixel` / `normalized_1000` 强制，`auto` 走原逻辑 |
+| `OpenAICompatibleProvider.kt` | 把 `options.coordinateSpace` 传进 mapper |
+| `MainActivity.kt` | debug extra `coordinate_space`；写进当前 profile 并刷新 |
+| `ModelConfigRepository.kt` | `syncLegacyPreferences` 持久化坐标设置 |
+| `ModelConfigActivity.kt` | UI 保存时保留 `coordinateSpace`，不丢调试值 |
+| `bench/run.py` | 新增 `--coordinate-space`，写入 run_meta 与 adb 命令 |
+
+### 行为
+
+- `auto`（默认）：AutoGLM 协议按 0–1000；JSON 协议按发送图像素。
+- `pixel`：强制像素（适用于返回像素坐标、但声明成 normalized 的模型）。
+- `normalized_1000`：强制 0–1000。
+- 通过 `--es coordinate_space` 设置后会持久化到当前模型配置，后续 run 继续生效。
+
+### 验证
+
+- [x] `python bench/run.py --task T01 --dry-run --coordinate-space pixel` 输出包含该 extra。
+- [ ] **未编译**：本机无 Android SDK/JDK；需 `assembleDebug` 确认。
+- [ ] 未在真机验证点按位置。
+
+### 下一轮（Round 4）
+
+1. **LLM 对手**：`leakage_audit --llm-endpoint`，做抽取/画像，不再只靠正则。
+2. **run manifest 扩展**：device / commit / model / toggles 写进 CSV。
+3. **OCR 常驻化调研**：测子进程启动占比。
+4. **EntityStore 设计稿**：先出接口与迁移路径。
+
+
+### 已知风险（累计）
 
 - 没有 `adb`，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。
 - `latest_session.json` 是完成信号；若 App 在 `finish` 前崩溃，bench 会超时（预期行为）。

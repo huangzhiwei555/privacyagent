@@ -190,7 +190,12 @@ open class OpenAICompatibleProvider(
         }
 
         lastDebugOutput = parser.buildDebugOutput(response, options)
-        coordinateMapper.mapToScreen(response, encodedImage, options.enableAutoGlmProtocol)
+        coordinateMapper.mapToScreen(
+            response,
+            encodedImage,
+            options.enableAutoGlmProtocol,
+            options.coordinateSpace
+        )
     }
 
     private fun buildChatRequest(

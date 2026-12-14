@@ -115,6 +115,7 @@ python bench/run.py --all --repeat 20 --baseline on --label baseline
 
 - `--baseline on`：关闭隐私（原图/原文直传），用于对照。
 - `--model-profile <id>`：切到指定模型配置（id 见 App 的模型配置）。
+- `--coordinate-space auto|pixel|normalized_1000`：覆盖坐标解释（会写进当前模型配置）。
 - 结果：`bench/results/<timestamp>/runs.csv`、`summary.md`、每个 run 的 session 归档。
 - 前提：debug 包 + adb + 设备已授权。
 
@@ -129,6 +130,14 @@ adb shell am start -n com.privacy.agent/.ui.MainActivity \
   --ez save_assets true \
   --es model_profile preset_deepseek_text
 ```
+
+坐标解释（默认 `auto`）：
+
+- `auto`：AutoGLM 协议按 0–1000，JSON 协议按发送图像素。
+- `pixel`：强制按发送图像素。
+- `normalized_1000`：强制按 0–1000。
+
+如果模型返回的坐标与协议不一致，用 `--es coordinate_space pixel`（或 `normalized_1000`）覆盖；该值会写进当前模型配置，之后一直生效。
 
 ---
 
@@ -157,7 +166,7 @@ adb exec-out run-as com.privacy.agent tar -cf - files/eval_sessions | tar -xf -
 | `文本模型加载失败` | 缺 GGUF / 路径不对 | 按 §2 放置，检查大小 |
 | `图像模型不可用` | 缺 ONNX | 按 §2 转换/放置 |
 | 请求失败 `CLEARTEXT` | 用了公网 HTTP | 换 HTTPS；私网 HTTP 需在 `network_security_config.xml` 白名单内 |
-| 点击位置偏移 | 坐标系不匹配 | AutoGLM 用 0–1000；JSON 用像素；见 `CoordinateMapper` |
+| 点击位置偏移 | 坐标系不匹配 | 先试 `coordinate_space=pixel` 或 `normalized_1000`；仍偏就看 `CoordinateMapper` 日志 |
 | 无障碍已开但连不上 | 系统开关状态残留 | 关闭再开启；看主页状态提示 |
 | 任务结束但没有步骤 | 初始化阶段就失败 | 看 `agent_log.txt` 第一屏日志 |
 | 跑完 3 秒后通知消失 | 前台服务自动停止 | 正常行为；结果已归档 |

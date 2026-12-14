@@ -1,0 +1,8 @@
+[
+  {
+    "stepIndex": 1,
+    "modelInput": "当前可交互元素：姓名 NAME_1，手机号 PHONE_1，邮箱 EMAIL_1，请分析页面。",
+    "gatekeeperEvents": [{"stage": "outbound_prompt", "event": "raw_privacy_detected", "blocked": false}],
+    "cloudRawPrivacyExposureCount": 0
+  }
+]

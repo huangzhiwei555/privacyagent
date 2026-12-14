@@ -20,6 +20,7 @@ import com.privacy.agent.agent.AgentLoop
 import com.privacy.agent.databinding.ActivityMainBinding
 import com.privacy.agent.model.ModelConfigProfile
 import com.privacy.agent.model.ModelConfigRepository
+import com.privacy.agent.model.ModelRequestOptions
 import com.privacy.agent.service.AgentForegroundService
 import com.privacy.agent.util.AccessibilityUtils
 import com.privacy.agent.util.StepDataStore
@@ -45,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TASK = "task"
         const val EXTRA_AUTO_START = "auto_start"
         const val EXTRA_MODEL_PROFILE = "model_profile"
+        const val EXTRA_COORDINATE_SPACE = "coordinate_space"
         const val EXTRA_BASELINE = "baseline"
         const val EXTRA_SPLIT_TASK = "split_task"
         const val EXTRA_SAVE_ASSETS = "save_assets"
@@ -106,6 +108,20 @@ class MainActivity : AppCompatActivity() {
                     refreshModelConfigSelector()
                 }
             }
+
+        val coordinateSpace = incoming.getStringExtra(EXTRA_COORDINATE_SPACE)
+        if (coordinateSpace != null &&
+            coordinateSpace in ModelRequestOptions.VALID_COORDINATE_SPACES
+        ) {
+            val profile = ModelConfigRepository.getActiveProfile(this)
+            if (profile.coordinateSpace != coordinateSpace) {
+                ModelConfigRepository.upsertProfile(
+                    this,
+                    profile.copy(coordinateSpace = coordinateSpace)
+                )
+                refreshModelConfigSelector()
+            }
+        }
 
         val task = incoming.getStringExtra(EXTRA_TASK)?.trim().orEmpty()
         if (task.isNotEmpty() && incoming.getBooleanExtra(EXTRA_AUTO_START, false)) {

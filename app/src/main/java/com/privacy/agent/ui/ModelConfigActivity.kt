@@ -373,7 +373,9 @@ class ModelConfigActivity : AppCompatActivity() {
             topP = topP,
             frequencyPenalty = frequencyPenalty,
             supportsVision = binding.switchVision.isChecked,
-            enableAutoGlmProtocol = binding.switchAutoGlm.isChecked
+            enableAutoGlmProtocol = binding.switchAutoGlm.isChecked,
+            // Preserve the debug/prefs-level override when editing other fields.
+            coordinateSpace = current?.coordinateSpace
         )
     }
 
