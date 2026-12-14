@@ -89,6 +89,24 @@ python bench/pareto.py --results bench/results/<timestamp>
 
 把 `runs.csv` 的成功率/耗时与 `leakage.json` 的 ASR/recall 合成一张表，输出 `pareto.csv`、`pareto.md`。
 
+## 时序与失败分析
+
+```bash
+python bench/analyze.py --results bench/results/<timestamp>
+```
+
+- 从每步 `readableLog` 的 `pipeline` 块解析六段耗时（截图/OCR/隐私/掩码/模型/执行），不需要重新插桩。
+- 输出每阶段 mean / p50 / p95 / share，以及失败分类（`cloud_error` / `outbound_blocked` / `inbound_blocked` / `action_failed` / `wait`）。
+- 结果：`analysis.json`、`analysis.md`。
+
+## 一键离线自检
+
+```bash
+python scripts/verify_all.py
+```
+
+py_compile + 单测 + JSON 校验 + 资产检查；不通过返回非零。
+
 跑测试：
 
 ```bash

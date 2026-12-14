@@ -1,0 +1,17 @@
+[
+  {
+    "stepIndex": 1,
+    "readableLog": "第1步运行日志\n\n【步骤运行摘要-输出】\n```json\n{\"record_type\":\"步骤运行摘要-输出\",\"step\":1,\"pipeline\":[{\"stage\":\"截取当前屏幕\",\"elapsed_ms\":100},{\"stage\":\"OCR识别界面文本\",\"elapsed_ms\":600},{\"stage\":\"端侧隐私脱敏和图像隐私检测\",\"elapsed_ms\":200},{\"stage\":\"生成掩码图和定位诊断图\",\"elapsed_ms\":80},{\"stage\":\"构造 AgentProg 上下文并请求模型\",\"elapsed_ms\":2000},{\"stage\":\"执行动作\",\"elapsed_ms\":120}],\"action_summary\":\"动作=tap\"}\n```\n",
+    "action": "tap",
+    "actionExecutionResult": "success",
+    "durationMs": 3100
+  },
+  {
+    "stepIndex": 2,
+    "readableLog": "第2步运行日志\n\n【步骤运行摘要-输出】\n```json\n{\"record_type\":\"步骤运行摘要-输出\",\"step\":2,\"pipeline\":[{\"stage\":\"截取当前屏幕\",\"elapsed_ms\":120},{\"stage\":\"OCR识别界面文本\",\"elapsed_ms\":700},{\"stage\":\"端侧隐私脱敏和图像隐私检测\",\"elapsed_ms\":220},{\"stage\":\"生成掩码图和定位诊断图\",\"elapsed_ms\":90},{\"stage\":\"构造 AgentProg 上下文并请求模型\",\"elapsed_ms\":1800},{\"stage\":\"执行动作\",\"elapsed_ms\":0}],\"action_summary\":\"cloud_error\"}\n```\n",
+    "action": "cloud_error",
+    "actionExecutionResult": "cloud_error",
+    "blockedReason": "network timeout",
+    "durationMs": 2930
+  }
+]

@@ -30,6 +30,7 @@ sdk.dir=C\:\\Users\\<you>\\AppData\\Local\\Android\\Sdk
 
 ```bash
 python scripts/check_assets.py
+python scripts/verify_all.py   # py_compile + 单测 + JSON + 资产
 ```
 
 | 文件 | 目标路径 | 来源 | 缺失后果 |

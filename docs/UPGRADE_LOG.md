@@ -114,11 +114,30 @@
 - [x] `pareto` 兼容带 BOM 的 CSV（Excel/PowerShell 产物）。
 - [ ] **未验证**：真实设备 bench、真实 LLM endpoint、Kotlin 编译（本机无 SDK/adb）。
 
-### 下一轮（Round 5）
+## 2026-12-14 / Round 5 — 时序分析 + EntityStore 设计 + 一键自检
 
-1. **EntityStore 设计稿 + 迁移路径**：统一 task/OCR/a11y/vision 的实体 ID，替换 `(value, category)` 键。
-2. **OCR 常驻化 profiling**：先写解析器，量出 `step_data` 里截图/OCR/脱敏/模型/执行的占比。
-3. **AndroidLab 适配 spike**：定义 `ActionSink` 接口与 ADB 适配器边界，不追全量任务。
+### 新增
+
+| 文件 | 内容 |
+|---|---|
+| `bench/analyze.py` | 从 `readableLog` 的 `pipeline` 块解析六段耗时，输出 mean/p50/p95/share 与失败分类 |
+| `bench/tests/test_analyze.py` | 4 个单测：pipeline 解析、百分位、聚合、失败分类 |
+| `docs/ENTITY_STORE.md` | 统一实体模型：Entity/Occurrence/Placeholder、三张表、匹配规则、接入点、5 个迁移阶段、验收标准 |
+| `scripts/verify_all.py` | 一键跑 py_compile + 单测 + JSON 校验 + 资产检查 |
+
+### 验证
+
+- [x] `python scripts/verify_all.py` → **4/4 checks passed**（资产 3/9，缺失项已明确列出）。
+- [x] 单测 **15 passed**。
+- [x] `bench/analyze.py --session bench/tests/fixtures/timing`：model 63% / OCR 22% / privacy 7% / screenshot 4% / mask 3% / action 2%，失败分类 `ok=1, cloud_error=1`。
+- [ ] **未验证**：真实 session 的 `readableLog` 格式（fixture 按 `AgentLoop.buildReadableStepLog` 构造）；首次真机跑需抽查。
+- [ ] **未验证**：EntityStore 代码（本轮只出设计稿）；Kotlin 编译仍需 SDK。
+
+### 下一轮（Round 6）
+
+1. **EntityStore Phase 0**：新增 `EntityStore` 包一层 `PrivacyKVStore`，双写，不改行为；用 demo 页跑回归。
+2. **`ActionSink` 接口**：把 `ActionExecutor` 与 AndroidLab/AndroidWorld 的 ADB 动作层解耦，先出接口与适配器骨架。
+3. **OCR 常驻化**：读 `OCRProcessor` 子进程协议，设计一次启动 + stdin/stdout 的改法。
 4. **构建验证**：拿到 Android SDK/JDK 后第一时间 `assembleDebug`。
 
 
