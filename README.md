@@ -45,6 +45,7 @@ python bench/run.py --task T01 --repeat 3 --dry-run
 
 | 文档 | 内容 |
 |---|---|
+| [PROJECT_SNAPSHOT.md](PROJECT_SNAPSHOT.md) | 项目快照：目标、规则、已完成、文件清单、已知 bug、待办（交给下一个 AI 的入口） |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | 环境、模型资产、构建、权限、配置、五级冒烟、评测、排障 |
 | [docs/UPGRADE_LOG.md](docs/UPGRADE_LOG.md) | 每轮改了什么、验证到哪、下一轮计划 |
 | [docs/ENTITY_STORE.md](docs/ENTITY_STORE.md) | 统一实体模型的设计、表结构、迁移阶段与验收标准 |
