@@ -52,7 +52,8 @@ python scripts/verify_all.py   # py_compile + 单测 + JSON + 资产
 | HaS-Text GGUF（约 397 MB） | `app/src/main/assets/HaS_Text_0209_0.6B_Q4/HaS_Text_0209_0.6B_Q4_K_M.gguf` | ModelScope `TencentXuanwu/HaS_Text_0209_0___6B_Q4`（以实际可下载为准） | 语义脱敏降级为规则 |
 | HaS-Image ONNX | `app/src/main/assets/has_image_onnx/sensitive_seg_best.onnx` | `HaS_Image_0209_FP32/sensitive_seg_best.pt` → `python scripts/convert_has_image.py --model_path ... --output_dir app/src/main/assets/has_image_onnx` | 视觉隐私层关闭 |
 | PP-OCRv5 det/rec/cls | `app/src/main/assets/ppocr_lite/models/` 下三个 `.nb` | PaddleOCR Lite demo 包 | OCR 退化为无障碍节点 |
-| `libppocr_demo.so` | `app/src/main/jniLibs/arm64-v8a/` | Paddle-Lite 编译产物 | 同上 |
+| `libppocr_demo.so` | `app/src/main/jniLibs/arm64-v8a/` | Paddle-Lite 编译产物（Paddle-Lite-Demo `develop` `ocr/android/shell/ppocr_demo/src`） | 同上 |
+| `libpaddle_light_api_shared.so` | `app/src/main/jniLibs/arm64-v8a/` | Paddle-Lite v2.14-rc arm64-v8a 预编译库（`paddle_lite_libs_v2_14_rc.tar.gz`） | 同上（`libppocr_demo.so` 的运行时依赖） |
 
 说明：
 
@@ -72,6 +73,7 @@ D:\models\
   ppocr_lite\models\PP-OCRv5_mobile_rec.nb
   ppocr_lite\models\PP-LCNet_x0_25_textline_ori.nb
   jniLibs\arm64-v8a\libppocr_demo.so
+  jniLibs\arm64-v8a\libpaddle_light_api_shared.so
 ```
 
 ```bash
