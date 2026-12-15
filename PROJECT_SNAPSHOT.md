@@ -16,8 +16,8 @@
   - **33 个 Kotlin 单测 + 32 个 Python 单测全部通过**；
   - 有 bench runner、泄漏抽取审计（正则 + LLM）、画像审计、Pareto 汇总、时序分析、外部评测器接口；
   - 有 EntityStore Phase 0 和 ActionSink 执行边界。
-- **还没真机跑过**（无 adb 设备）；**ONNX 和 PP-OCR 资产还缺**；**AndroidLab/AndroidWorld 还没接**。
-- 下一步请从「第 9 节」开始：先转 ONNX、找 PP-OCR、真机五级冒烟，再跑第一张测量表。
+- **还没真机跑过**（无 adb 设备）；**ONNX 已转换校验通过（2026-12-15 / Round 13），PP-OCR 资产仍缺**；**AndroidLab/AndroidWorld 还没接**。
+- 下一步请从「第 9 节」开始：找 PP-OCR、重打 APK、真机五级冒烟，再跑第一张测量表。
 - 硬约束：**权重/APK/工具链不进 git**；`entity_store_enabled` 默认关；审计默认只允许本地/私网 LLM endpoint；不要上传真实用户数据。
 
 ---
@@ -139,10 +139,10 @@ Kotlin 测试类：`ActionExecutorTest`(6)、`AutoGlmActionParserTest`(5)、`Coo
 |---|---|---|
 | `HaS_Text_0209_0.6B_Q4_K_M.gguf` | 378.3 MB | 已放 `app/src/main/assets/HaS_Text_0209_0.6B_Q4/` |
 | `sensitive_seg_best.pt` | 119.0 MB | 已放 workspace `tools/models/HaS_Image_0209_FP32/` |
-| ONNX | — | **未转换** |
+| `sensitive_seg_best.onnx` | 237.0 MB | **已转换**（2026-12-15，Round 13），放 `app/src/main/assets/has_image_onnx/`；opset 13，输入 `images (1,3,640,640)`，onnxruntime 推理校验通过 |
 | PP-OCR `.nb` ×3 + `libppocr_demo.so` | — | **未获取** |
 
-`scripts/check_assets.py` 当前结果：**4/9 ready**。
+`scripts/check_assets.py` 当前结果：**5/9 ready**（GGUF + ONNX + labels/config 就位；仍缺 PP-OCR det/rec/cls `.nb` 与 `libppocr_demo.so`）。
 
 ---
 
@@ -304,7 +304,7 @@ python scripts/android_env.py --assemble      # 需要完整权限，沙箱会�
 
 ```bash
 python scripts/fetch_models.py               # 下载 HaS-Text GGUF 与 HaS-Image .pt
-python scripts/check_assets.py               # 4/9 ready（当前）
+python scripts/check_assets.py               # 5/9 ready（当前；ONNX 已补齐）
 python scripts/bootstrap_models.py --from-dir <已整理目录>
 ```
 
@@ -369,7 +369,7 @@ python bench/pareto.py --results ...
 ### Blocker
 
 1. **没有真机运行验证**：当前没有 adb 设备；APK 从未安装到手机，五级冒烟/bench 都没做。
-2. **ONNX/PP-OCR 缺失**：`sensitive_seg_best.onnx`、`PP-OCRv5_mobile_*.nb`、`libppocr_demo.so` 没有；当前 APK 是降级运行。Release APK 也**未内置**已下载的 GGUF。
+2. **PP-OCR 缺失**：`PP-OCRv5_mobile_*.nb`、`libppocr_demo.so` 没有；当前 APK 是降级运行。Release APK 也**未内置**已下载的 GGUF。`sensitive_seg_best.onnx` 已于 2026-12-15 转换完成并校验通过（见 3.4 / Round 13），但尚未随 APK 重打包。
 
 ### High
 
@@ -404,7 +404,7 @@ python bench/pareto.py --results ...
 
 ### P0：让真机跑起来（下一步第一件事）
 
-- [ ] 解决 ONNX：`pip install ultralytics` 后运行 `scripts/convert_has_image.py`，把结果放到 `app/src/main/assets/has_image_onnx/sensitive_seg_best.onnx`。
+- [x] 解决 ONNX：已转换 `sensitive_seg_best.onnx`（237 MB，opset 13）放入 `app/src/main/assets/has_image_onnx/`，onnxruntime 推理校验通过（2026-12-15 / Round 13）。
 - [ ] 解决 PP-OCR：找 3 个 `.nb` 与 `libppocr_demo.so`；找不到就记录并接受降级（无障碍节点 OCR）。
 - [ ] 重新 `assembleDebug`（带 GGUF + ONNX），安装真机。
 - [ ] 五级冒烟：Mock → 规则 → YOLO → HaS → 真模型；记录每级模型状态。
@@ -455,7 +455,7 @@ python bench/pareto.py --results ...
 ```bash
 git clone https://github.com/huangzhiwei555/privacyagent.git
 cd privacyagent
-python scripts/check_assets.py --warn-only     # 预期 4/9 ready
+python scripts/check_assets.py --warn-only     # 预期 5/9 ready（ONNX 已补齐）
 python scripts/fetch_models.py                 # 补 GGUF/.pt（注意 WORKSPACE 路径问题）
 python scripts/verify_all.py                   # 预期 4/4
 ./gradlew -PskipNative :app:testDebugUnitTest --no-daemon   # 预期 33 passed
@@ -481,5 +481,6 @@ python scripts/verify_all.py                   # 预期 4/4
   - `588932c` build: full APK + native libs
   - `552a7c5` docs: first compile + sandbox blocker
   - `a021e47` build: android_env + skipNative
-- 测试证据（2026-12-15）：Kotlin `tests=33 failures=0 errors=0`；Python `Ran 32 tests ... OK`；`verify_all 4/4`；`check_assets 4/9`。
+- 测试证据（2026-12-15）：Kotlin `tests=33 failures=0 errors=0`；Python `Ran 32 tests ... OK`；`verify_all 4/4`；`check_assets 5/9`（Round 13 起 ONNX 已补齐）。
+- ONNX 转换证据（Round 13）：`sensitive_seg_best.onnx` 237.0 MB，opset 13 / IR 7，输入 `images (1,3,640,640)`，输出 `output0 (1,57,8400)` + `output1 (1,32,160,160)`；`onnx.checker` 通过、onnxruntime CPU 推理有限值通过。
 - 本地环境：`<workspace>/tools/`（JDK/SDK/NDK/CMake/Gradle/gh），不在仓库。

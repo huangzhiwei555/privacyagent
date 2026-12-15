@@ -366,3 +366,37 @@ BUILD SUCCESSFUL in 3m 14s
 - 没有 adb 设备，bench 只做了 dry-run 验证；首次真机跑需要修 adb 引号/路径问题。
 - `latest_session.json` 是完成信号；若 App 在 finish 前崩溃，bench 会超时（预期行为）。
 - 任务成功仍是 App 自评，不是外部 evaluator；接 AndroidLab 前不能对外声称「benchmark 成绩」。
+
+## 2026-12-15 / Round 13 — HaS-Image .pt → ONNX 转换完成
+
+### 新增（本地资产，未入库）
+
+| 文件 | 内容 |
+|---|---|
+| `app/src/main/assets/has_image_onnx/sensitive_seg_best.onnx` | YOLO11x-seg FP32 ONNX，**237.0 MB**，opset 13 / IR 7 |
+| `app/src/main/assets/has_image_onnx/labels.txt` | 重新生成，21 类（biometric_face … paper） |
+
+### 转换环境与方法
+
+- Python 3.13 + CPU 版 torch 2.15.0+cpu（避免拉 CUDA 大包）；
+- `pip install ultralytics==8.4.239 onnx==1.23.2 onnxruntime==1.32.0 onnxsim==0.8.1`（导出时 ultralytics 自动补装 `onnxslim==0.1.100`）；
+- `python scripts/convert_has_image.py --model_path <tools>/sensitive_seg_best.pt --output_dir app/src/main/assets/has_image_onnx --img_size 640`。
+
+### 验证证据
+
+- `onnx.checker.check_model()` 通过；
+- 输入 `images (1,3,640,640) float32`，输出 `output0 (1,57,8400)` + `output1 (1,32,160,160)`，与 `HaSYoloDetector.kt` 的约定一致；
+- onnxruntime CPU 实际推理（全 0 输入）：两个输出 shape 正确、全为有限值，`INFERENCE OK`；
+- `scripts/check_assets.py --warn-only`：**5/9 ready**（上一轮 4/9，ONNX 一项已补齐；仍缺 PP-OCR det/rec/cls `.nb` 与 `libppocr_demo.so`）。
+
+### 说明与风险
+
+- ONNX 为 FP32 237 MB，`dynamic=False` 固定 640 输入，移动端兼容性优先；后续可评估 FP16 量化减小体积（opset 兼容需复验）。
+- 权重/ONNX 仍被 `.gitignore` 排除，不入库；manifest 只记路径/大小/SHA。
+- 仍是降级运行（PP-OCR 缺失 + 无 adb 设备），**没有真机验证**，不声称跑通。
+
+### 下一轮（Round 14）
+
+1. **PP-OCR 资产**：找 `PP-OCRv5_mobile_det.nb` / `_rec.nb` / `PP-LCNet_x0_25_textline_ori.nb` 与 `libppocr_demo.so`。
+2. **重打 APK**：`scripts/android_env.py --assemble`（带 GGUF + ONNX），更新 Release。
+3. **真机 smoke**：有设备后跑五级冒烟与首次 bench。
