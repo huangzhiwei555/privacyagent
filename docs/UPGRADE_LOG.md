@@ -477,3 +477,13 @@ cd "$ws\materials\src\app\PrivacyAgent"
 - 新 APK 仅在本机 `app/build/outputs/apk/debug/`（被 `.gitignore` 排除，不入库）；GitHub Release `v0.1.0` 仍是 36.1 MB 的不含权重旧包，需人工上传替换。
 - `adb` 现已可启动（`adb devices` 正常输出，daemon 不再被温度目录/端口卡住），但**列表为空、无设备连接** → 五级冒烟与 T1–T4 bench 仍未执行，**不声称真机通过**。
 - 下一步：真机五级冒烟（Mock → 规则 → YOLO → HaS → 真模型）→ T1–T4 × 3 bench → 上传新 APK 到 Release。
+
+---
+
+## 2026-12-16 / Round 16 — Release v0.1.0 替换为完整 APK（含权重）
+
+- `gh release upload v0.1.0 app/build/outputs/apk/debug/app-debug.apk --clobber` 上传 Round 15 完整包，耗时 1m 42s（11:45:23 → 11:47:05）。
+- 上传后 GitHub API 回读：`app-debug.apk` 712,671,286 B，asset `digest = sha256:59d8be8ae94b78f637862234f895aa0e9658e308c189524329cedfbdee521d3b`（与本地 SHA-256 一致）；`privacy-demo-target-debug.apk` 仍为 812,176 B 未动。
+- `gh release edit --notes-file` 更新发行说明：新 APK 内置 HaS-Text GGUF / HaS-Image ONNX / PP-OCRv5 det·rec·cls `.nb` / `libppocr_demo.so` / `libpaddle_light_api_shared.so`；33 Kotlin tests + 32 Python tests；注明尚未真机验证、权重/APK 不入 git。
+- 本地 APK 仍被 `.gitignore` 排除，本提交只含文档。
+- 下一步不变：真机五级冒烟 → T1–T4 × 3 bench（Release 替换项已闭环）。

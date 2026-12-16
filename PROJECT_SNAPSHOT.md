@@ -18,7 +18,7 @@
   - 有 bench runner、泄漏抽取审计（正则 + LLM）、画像审计、Pareto 汇总、时序分析、外部评测器接口；
   - 有 EntityStore Phase 0 和 ActionSink 执行边界。
 - **还没真机跑过**（`adb devices` 可运行但无设备连接）；**ONNX 已转换校验通过（Round 13），PP-OCR 资产已补齐（Round 14，9/9 ready），完整 APK 已重打（Round 15）**；**AndroidLab/AndroidWorld 还没接**。
-- 下一步请从「第 9 节」开始：真机安装 Round 15 APK 做五级冒烟、跑第一张测量表，并把新 APK 上传替换 Release 里的旧包。
+- 下一步请从「第 9 节」开始：真机安装 Round 15 APK 做五级冒烟、跑第一张测量表。（Release `v0.1.0` 的 `app-debug.apk` 已于 2026-12-16 替换为 Round 15 完整包，712,671,286 B，SHA-256 `59d8be8a…`，GitHub asset digest 一致；发行说明已同步更新。）
 - 硬约束：**权重/APK/工具链不进 git**；`entity_store_enabled` 默认关；审计默认只允许本地/私网 LLM endpoint；不要上传真实用户数据。
 
 ---
@@ -114,9 +114,9 @@
 | 原生库 | `libllama-jni.so`、`libc++_shared.so`、`libomp.so`、`libonnxruntime.so`、`libonnxruntime4j_jni.so`、`libsqlcipher.so` |
 | demo App | `privacy-demo-target-debug.apk` **0.8 MB** |
 | aapt2 校验 | `com.privacy.agent`，versionName 1.0，minSdk 26，targetSdk 34 |
-| Release | `v0.1.0` 已上传两个 APK |
+| Release | `v0.1.0`：`app-debug.apk` 已替换为 Round 15 完整包（712,671,286 B，2026-12-16 上传，asset digest = SHA-256 `59d8be8ae94b78f637862234f895aa0e9658e308c189524329cedfbdee521d3b`）；`privacy-demo-target-debug.apk` 812,176 B |
 
-> Release 里的 APK **未内置权重**（仍是 Round 12 之前的 36.1 MB 旧包）；Round 15 重打的新 APK 只在本机 `app/build/outputs/apk/debug/`（`.gitignore` 排除，不入库），需人工上传替换 Release。
+> Release 的 `app-debug.apk` 已替换为 Round 15 完整包（712,671,286 B，含 GGUF + ONNX + PP-OCR，2026-12-16 上传，GitHub 显示的 digest 与本地 SHA-256 一致），发行说明已改为“权重已内置 / 33 Kotlin tests”；APK 本身仍不入 git（`.gitignore` 排除），只做 Release 附件。
 
 ### 3.2 测试
 
@@ -376,7 +376,7 @@ python bench/pareto.py --results ...
 ### Blocker
 
 1. **没有真机运行验证**：`adb` 现已可启动（2026-12-16，`adb devices` 正常输出），但没有设备连接；APK 从未安装到手机，五级冒烟/bench 都没做。
-2. **Release 仍是不含权重的旧 APK**：本地已重打含全部权重的 `app-debug.apk`（Round 15，712,671,286 B，SHA-256 `59d8be8a…`），但尚未上传到 GitHub Release（`v0.1.0` 仍是 36.1 MB 降级包）；上传属人工步骤，APK 不入 git。
+2. ~~Release 仍是不含权重的旧 APK~~ → **已解决（2026-12-16 / Round 16）**：`v0.1.0` 的 `app-debug.apk` 已替换为 Round 15 完整包（712,671,286 B，SHA-256 `59d8be8a…`，GitHub asset digest 一致），发行说明已同步；APK 不入 git，只做 Release 附件。
 
 ### High
 
@@ -400,7 +400,7 @@ python bench/pareto.py --results ...
 14. **strict outbound gate 会让整步失败**（默认 true）：一旦 prompt 出现原始值，该步直接 ERROR，适合安全但不利于调试。
 15. **minSdk 26 但截图 API 需要 Android 11+**；只编 `arm64-v8a`。
 16. **会话之间不共享记忆**：`PrivacyKVStore.newSession()` 清空映射；这是当前设计，非 bug。
-17. **Release APK 不含权重**；仓库没有 `LICENSE`；`auxiliary/papers/` 第三方论文版权需确认。
+17. 仓库没有 `LICENSE`；`auxiliary/papers/` 第三方论文版权需确认（Release APK 自 2026-12-16 起已含权重）。
 18. **Windows 沙箱测试残留**：`bench/tests/_work` 下部分目录清理失败（`Permission denied`），已 `.gitignore`。
 19. **`fetch_models.py` 依赖 ModelScope 网络**；镜像/URL 可能变化。
 20. **没有真实 App 数据**：所有指标/审计只在 fixture 或 demo 上验证过，不能对外称实现了 SOTA。
