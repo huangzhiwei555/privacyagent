@@ -32,6 +32,9 @@ python scripts/android_env.py --assemble  # 完整 APK（需要 NDK）
 
 - `--compile` 使用 `-PskipNative`，跳过 CMake/NDK，适合 CI 和快速回归。
 - `--assemble` 需要 NDK + CMake 3.22.1；已在完整权限下验证 `BUILD SUCCESSFUL`，产出 36.1 MB 的 `app-debug.apk`。
+- Round 15（2026-12-16）重打含权重 APK 成功：`BUILD SUCCESSFUL in 30s`，`app-debug.apk` 712.7 MB（SHA-256 `59d8be8a…`）。两条环境经验：
+  - 工作区目录若带 `Low Mandatory Label`，`tools\jdk\bin\java.exe` 会以 **Low 完整性** 运行（只能写工作区，且删目录 `AccessDenied`）。把 JDK 复制到工作区外（普通完整性）或在普通终端运行；`TEMP/TMP` 与 `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir` 指到工作区内可写目录（如 `<workspace>\.buildtmp`）。
+  - SDK 的 `aapt2.exe` 等原生工具同样带 Low 标签，不能写工作区外的构建目录（`stableIds.txt 数据无效(13)`）——构建目录留在工作区内即可。
 - 受限沙箱下 CMake 的 `try_compile` 可能卡住（子进程管道被限制），建议在普通终端或完整权限下运行。
 - Gradle wrapper 的 distribution 与依赖缓存放 `tools/gradle-home`，不写用户目录。
 - 首次运行会把 Gradle 8.7、AGP、Kotlin 依赖下载到该目录。

@@ -438,3 +438,42 @@ BUILD SUCCESSFUL in 3m 14s
 1. **重打 APK**：普通终端执行 `python scripts/android_env.py --assemble`，确认 assets 含 ONNX + GGUF + 3 `.nb`，jniLibs 含 `libppocr_demo.so` + `libpaddle_light_api_shared.so`。
 2. **真机五级冒烟**：装 APK，验证 PP-OCR 初始化日志、掩码图、模型状态。
 3. **bench**：T1–T4 × 3 次、导出 report.md。
+
+## 2026-12-16 / Round 15 — 完整 debug APK 重打成功（内置 GGUF + ONNX + PP-OCR）
+
+### 结果
+
+| 项 | 值 |
+|---|---|
+| 任务 | `gradlew :app:assembleDebug --no-daemon`（含 CMake / NDK 26 / llama.cpp） |
+| 结果 | `BUILD SUCCESSFUL in 30s`，43 actionable tasks: 6 executed, 37 up-to-date |
+| APK | `app/build/outputs/apk/debug/app-debug.apk`，**712,671,286 B（约 679.6 MiB）** |
+| SHA-256 | `59d8be8ae94b78f637862234f895aa0e9658e308c189524329cedfbdee521d3b` |
+| 校验 | `apksigner verify --print-certs` 通过（Android Debug 证书 `aef88419…` / `f7a603f4…`）；`zipalign -c -v 4` 通过 |
+| 包内关键条目 | `assets/HaS_Text_0209_0.6B_Q4/HaS_Text_0209_0.6B_Q4_K_M.gguf` 396,704,576；`assets/has_image_onnx/sensitive_seg_best.onnx` 248,496,826；`.nb` det 5,001,214 / rec 16,718,470 / cls 1,054,222；`labels/ppocr_keys_ocrv5.txt`、`labels.txt`、`config.txt`；`lib/arm64-v8a/`：`libllama-jni.so` 63,589,624、`libppocr_demo.so` 16,889,832、`libpaddle_light_api_shared.so` 3,729,624、`libonnxruntime.so` 14,629,768、`libonnxruntime4j_jni.so`、`libsqlcipher.so`、`libc++_shared.so`、`libomp.so`；共 935 entries |
+
+### 阻塞根因（环境问题，非代码）
+
+1. 工作区目录 `default-workspace` 带显式 `Everyone:(CI)(DENY)(DC)` → Java 删除目录被拒（`mergeDebugJavaResource` / `buildCMakeDebug`）；用户执行 `icacls ...\default-workspace /remove:d Everyone` 移除（仅删权限限制）。
+2. `tools\jdk\bin\java.exe` 在带 `Low Mandatory Label` 的目录内被标成 Low，启动的 JVM 实测运行在 **Low 完整性**（`whoami /groups` → `S-1-16-4096`）：只能写 Low 目录（工作区），写到 `%TEMP%`/`pa_build` 均 `AccessDenied`，且**删除目录** `Files.delete(dir)` 报 `AccessDenied`（删文件可以）。把 JDK 复制到工作区外 `<parent>\pa_build\jdk`（普通完整性，实测 `S-1-16-8192` Medium）后创建/删除目录都正常。
+3. SDK 的 `aapt2.exe` 等原生工具同样带 Low 标签，不能写工作区外的构建目录（`stableIds.txt: 数据无效 (13)`）→ 构建目录必须留在工作区内（默认 `app/build`）。
+4. 沙箱内 `%TEMP%` 不可写 → `TEMP/TMP/JAVA_TOOL_OPTIONS=-Djava.io.tmpdir` 指到 `default-workspace\.buildtmp`（Low 目录：Medium JVM 可写，Low 工具也可写）。
+
+### 复现命令（2026-12-16 实测通过）
+
+```powershell
+$tools = "C:\Users\huangzhiwei\Documents\deepseek-harness\default-workspace\tools"
+$out   = "C:\Users\huangzhiwei\Documents\deepseek-harness\pa_build"   # 内为 tools\jdk 的 Medium 副本
+$ws    = "C:\Users\huangzhiwei\Documents\deepseek-harness\default-workspace"
+$env:JAVA_HOME = "$out\jdk"; $env:ANDROID_HOME = "$tools\android-sdk"; $env:ANDROID_SDK_ROOT = "$tools\android-sdk"
+$env:ANDROID_USER_HOME = "$tools\android-user-home"; $env:GRADLE_USER_HOME = "$tools\gradle-home"
+$env:TEMP = "$ws\.buildtmp"; $env:TMP = "$ws\.buildtmp"; $env:JAVA_TOOL_OPTIONS = "-Djava.io.tmpdir=$ws\.buildtmp"
+cd "$ws\materials\src\app\PrivacyAgent"
+.\gradlew.bat :app:assembleDebug --no-daemon --console=plain
+```
+
+### 说明、风险与下一步
+
+- 新 APK 仅在本机 `app/build/outputs/apk/debug/`（被 `.gitignore` 排除，不入库）；GitHub Release `v0.1.0` 仍是 36.1 MB 的不含权重旧包，需人工上传替换。
+- `adb` 现已可启动（`adb devices` 正常输出，daemon 不再被温度目录/端口卡住），但**列表为空、无设备连接** → 五级冒烟与 T1–T4 bench 仍未执行，**不声称真机通过**。
+- 下一步：真机五级冒烟（Mock → 规则 → YOLO → HaS → 真模型）→ T1–T4 × 3 bench → 上传新 APK 到 Release。
