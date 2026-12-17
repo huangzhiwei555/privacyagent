@@ -127,8 +127,9 @@ class PromptStabilityTest {
 
         val known = section(prompt, PromptTemplate.HEADING_KNOWN)
         assertEquals(PromptBudget.KNOWN_FACTS_MAX_ITEMS, known.size)
-        assertTrue(known.first().contains("第5段"))
-        assertFalse(prompt.contains("第4段"))
+        val firstRetained = 12 - PromptBudget.KNOWN_FACTS_MAX_ITEMS + 1
+        assertTrue(known.first().contains("第${firstRetained}段"))
+        assertFalse(prompt.contains("第${firstRetained - 1}段"))
         assertTrue(known.all { it.length <= PromptBudget.KNOWN_FACT_MAX_CHARS + 2 })
 
         val page = section(prompt, PromptTemplate.HEADING_PAGE_CONTENT)

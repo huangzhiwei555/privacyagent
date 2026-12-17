@@ -564,3 +564,26 @@ cd "$ws\materials\src\app\PrivacyAgent"
   - 交叉验证：Python 侧用 tiktoken 按同一 vocab/merges/regex 重新构造 encoding 对 `worst_case.txt` / `typical.txt` 计数，结果 **12,105 / 150** 与 Kotlin 完全一致。
 - 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 18s，47 tests（0 failure / 0 error / 0 skipped）**。
 - 预算口径更新：最坏 12,105 tokens、典型 150 tokens（Qwen2.5 tokenizer 精确值；此前启发式 12,047/185 作废）。
+
+---
+
+## 2026-12-17 / Round 22 — 按 Qwen token 下调提示词预算到 4k 档
+
+- 背景：Round 21 实测最坏 12,105 Qwen tokens，对端侧/小模型（GLM-Phone-9B 等）偏大；真机到位前先按精确 Qwen token 收紧，给决策模型的手动/短上下文留余量。
+- `PromptBudget` 各节上限下调：
+  - 任务 300→160、子任务标签 60→40；
+  - 观察 8×200→5×120、hints 6×40→4×24；
+  - 最近步 3 条（动作 160→90、结果 120→70 不变条数）；
+  - 历史 8×200→4×120、子任务结果 180→100；
+  - 已知内容 8×260→4×150；
+  - 分析页文本块 24×220→7×120；
+  - UI 元素 24×80→16×60、AutoGLM 14×48→10×40、本地 AutoGLM 18×60→12×48；
+  - 占位符 24→16、已知字段 12→8、AutoGLM 已知事实 6×180→4×140、OCR 36×100→20×80、oneShotHint 240→160。
+- 总上限：`TOTAL_PROMPT_MAX_CHARS 13000→4500`、`TOTAL_PROMPT_MAX_TOKENS_QWEN 12500→4096`。
+- 实测（`PromptStabilityTest`，Qwen2.5 tokenizer）：
+  - 最坏（各节同时打满）：**3,592 字符 / 3,419 tokens**（原 12,362 / 12,105；下降约 72%），余量 677 tokens / 908 字符，未触发安全网；
+  - 典型两步 ACT：**306 字符 / 150 tokens**（不受影响）；
+  - 用 Python tiktoken 同一词表/merges 对导出的 `worst_case.txt` / `typical.txt` 交叉校验：3,419 / 150，一致。
+- 测试调整：`analyzeContentAndKnownFactsStayBounded` 的首条保留段号改为按 `KNOWN_FACTS_MAX_ITEMS` 推导（12 条保留最后 4 条 → 首条“第9段”，不再硬编码“第5段”）；其余断言都用常量，自动跟随。
+- 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 18s，47 tests，0 failure / 0 error / 0 skipped**。
+- 说明：此上限只约束 `PrivacyAgentProgram.buildPrompt()` 的用户消息；系统提示（few-shot）、orchestrator 的元素/OCR 附加段另有各自上限（也随本轮常量收紧），真机 `prompt_tokens` 回来后再校准。
