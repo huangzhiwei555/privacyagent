@@ -1,7 +1,7 @@
 # PROJECT_SNAPSHOT — PrivacyAgent
 
 > 生成日期：2026-12-15
-> 最近更新：2026-12-16（Round 15：完整 debug APK 重打成功，内置全部权重）
+> 最近更新：2026-12-17（Round 23：APK 用最新源码重打并替换 Release，包含 Round 17–22 的提示词/采样/预算改动）
 > 仓库：https://github.com/huangzhiwei555/privacyagent
 > Release：https://github.com/huangzhiwei555/privacyagent/releases/tag/v0.1.0
 > 写快照前的 `main`：`06ef7d3`（本文件随后续提交入库）
@@ -13,12 +13,12 @@
 
 - 这是一个 Android 端云协同 GUI Agent 原型：截图/OCR/无障碍 → 端侧隐私脱敏 → 掩码图 → 模型决策 → 无障碍执行 → 逐步留证。
 - 我们已经把它从“毕设演示”推进成“可构建、可测试、可审计”的 testbed：
-  - Kotlin 编译通过；**Round 15（2026-12-16）完整 debug APK 重打成功**：`app-debug.apk` **712,671,286 B（679.6 MiB）**，内置 GGUF + ONNX + PP-OCR 3×`.nb` + `libppocr_demo.so`/`libpaddle_light_api_shared.so`/`libllama-jni.so`，debug 签名 + zipalign 校验通过（旧基线 36.1 MB 为不含权重的降级包）；
+  - Kotlin 编译通过；**Round 23（2026-12-17）完整 debug APK 按最新源码重打成功**：`app-debug.apk` **712,785,510 B（679.7 MiB）**，含 Round 17–22 的 few-shot / 采样默认值 / 提示词模板与 4k 预算改动，内置 GGUF + ONNX + PP-OCR 3×`.nb` + `libppocr_demo.so`/`libpaddle_light_api_shared.so`/`libllama-jni.so`，debug 签名 + zipalign 校验通过（旧基线 36.1 MB 为不含权重的降级包；上一版 Round 15 为 712,671,286 B）；
   - **47 个 Kotlin 单测 + 32 个 Python 单测全部通过**（Round 17 few-shot 4 个 + Round 18 采样默认值 3 个 + Round 19 模板冻结/截断 4 个 + Round 20 总预算 3 个；Round 21 将估算改为精确 Qwen tokenizer，测试数不变）；
   - 有 bench runner、泄漏抽取审计（正则 + LLM）、画像审计、Pareto 汇总、时序分析、外部评测器接口；
   - 有 EntityStore Phase 0 和 ActionSink 执行边界。
-- **还没真机跑过**（`adb devices` 可运行但无设备连接）；**ONNX 已转换校验通过（Round 13），PP-OCR 资产已补齐（Round 14，9/9 ready），完整 APK 已重打（Round 15）**；**AndroidLab/AndroidWorld 还没接**。
-- 下一步请从「第 9 节」开始：真机安装 Round 15 APK 做五级冒烟、跑第一张测量表。（Release `v0.1.0` 的 `app-debug.apk` 已于 2026-12-16 替换为 Round 15 完整包，712,671,286 B，SHA-256 `59d8be8a…`，GitHub asset digest 一致；发行说明已同步更新。）
+- **还没真机跑过**（`adb devices` 可运行但无设备连接）；**ONNX 已转换校验通过（Round 13），PP-OCR 资产已补齐（Round 14，9/9 ready），完整 APK 已用最新源码重打（Round 23）**；**AndroidLab/AndroidWorld 还没接**。
+- 下一步请从「第 9 节」开始：真机安装 Round 23 APK 做五级冒烟、跑第一张测量表。（Release `v0.1.0` 的 `app-debug.apk` 已于 2026-12-17 替换为 Round 23 最新源码包，712,785,510 B，SHA-256 `08af8d20…`，GitHub asset digest 一致；发行说明已同步更新。）
 - 硬约束：**权重/APK/工具链不进 git**；`entity_store_enabled` 默认关；审计默认只允许本地/私网 LLM endpoint；不要上传真实用户数据。
 
 ---
@@ -110,13 +110,14 @@
 | Kotlin 编译 | `BUILD SUCCESSFUL`（`compileDebugKotlin`） |
 | 完整 APK | `BUILD SUCCESSFUL in 1m 8s`，`app-debug.apk` **36.1 MB** |
 | 完整 APK（Round 15，内置权重） | `BUILD SUCCESSFUL in 30s`（43 tasks: 6 executed / 37 up-to-date），`app-debug.apk` **712,671,286 B**，SHA-256 `59d8be8ae94b78f637862234f895aa0e9658e308c189524329cedfbdee521d3b`；`apksigner verify` 通过（Debug 证书 `aef88419…` / `f7a603f4…`）；`zipalign -c -v 4` 通过；935 entries |
+| 完整 APK（Round 23，最新源码，2026-12-17） | `BUILD SUCCESSFUL in 18s`（43 tasks: 6 executed / 37 up-to-date），`app-debug.apk` **712,785,510 B**，SHA-256 `08af8d2094648a41f371b4005565e0445ba8d71a501189007ea06faa3b7b390f`；含 Round 17–22 提示词/采样/预算改动及全部权重；`apksigner verify` 通过（Debug 证书 `aef88419…`）；`zipalign -c -v 4` 通过；935 entries |
 | 包内关键资产（Round 15） | GGUF 396,704,576 B；ONNX 248,496,826 B；`.nb` det 5,001,214 / rec 16,718,470 / cls 1,054,222；`libppocr_demo.so` 16,889,832、`libpaddle_light_api_shared.so` 3,729,624、`libllama-jni.so` 63,589,624、`libonnxruntime.so`、`libc++_shared.so` 等 |
 | 原生库 | `libllama-jni.so`、`libc++_shared.so`、`libomp.so`、`libonnxruntime.so`、`libonnxruntime4j_jni.so`、`libsqlcipher.so` |
 | demo App | `privacy-demo-target-debug.apk` **0.8 MB** |
 | aapt2 校验 | `com.privacy.agent`，versionName 1.0，minSdk 26，targetSdk 34 |
-| Release | `v0.1.0`：`app-debug.apk` 已替换为 Round 15 完整包（712,671,286 B，2026-12-16 上传，asset digest = SHA-256 `59d8be8ae94b78f637862234f895aa0e9658e308c189524329cedfbdee521d3b`）；`privacy-demo-target-debug.apk` 812,176 B |
+| Release | `v0.1.0`：`app-debug.apk` 已替换为 Round 23 最新源码包（712,785,510 B，2026-12-17 上传，asset digest = SHA-256 `08af8d2094648a41f371b4005565e0445ba8d71a501189007ea06faa3b7b390f`）；`privacy-demo-target-debug.apk` 812,176 B |
 
-> Release 的 `app-debug.apk` 已替换为 Round 15 完整包（712,671,286 B，含 GGUF + ONNX + PP-OCR，2026-12-16 上传，GitHub 显示的 digest 与本地 SHA-256 一致），发行说明已改为“权重已内置 / 33 Kotlin tests”；APK 本身仍不入 git（`.gitignore` 排除），只做 Release 附件。
+> Release 的 `app-debug.apk` 已替换为 Round 23 最新源码包（712,785,510 B，含 GGUF + ONNX + PP-OCR 及 Round 17–22 提示词改动，2026-12-17 上传，GitHub 显示的 digest 与本地 SHA-256 一致），发行说明已改为“权重已内置 / 47 Kotlin tests / 已纳入提示词稳定化”；APK 本身仍不入 git（`.gitignore` 排除），只做 Release 附件。
 
 ### 3.2 测试
 
@@ -376,7 +377,7 @@ python bench/pareto.py --results ...
 ### Blocker
 
 1. **没有真机运行验证**：`adb` 现已可启动（2026-12-16，`adb devices` 正常输出），但没有设备连接；APK 从未安装到手机，五级冒烟/bench 都没做。
-2. ~~Release 仍是不含权重的旧 APK~~ → **已解决（2026-12-16 / Round 16）**：`v0.1.0` 的 `app-debug.apk` 已替换为 Round 15 完整包（712,671,286 B，SHA-256 `59d8be8a…`，GitHub asset digest 一致），发行说明已同步；APK 不入 git，只做 Release 附件。
+2. ~~Release 仍是不含权重的旧 APK~~ → **已解决（2026-12-16 / Round 16，2026-12-17 / Round 23 再次替换为最新源码包）**：`v0.1.0` 的 `app-debug.apk` 当前为 Round 23 包（712,785,510 B，SHA-256 `08af8d20…`，含 Round 17–22 提示词改动），GitHub asset digest 一致，发行说明已同步；APK 不入 git，只做 Release 附件。
 
 ### High
 
@@ -413,7 +414,7 @@ python bench/pareto.py --results ...
 
 - [x] 解决 ONNX：已转换 `sensitive_seg_best.onnx`（237 MB，opset 13）放入 `app/src/main/assets/has_image_onnx/`，onnxruntime 推理校验通过（2026-12-15 / Round 13）。
 - [x] 解决 PP-OCR：3 个 `.nb` 从 Paddle-Lite-Demo `feature/paddle-x` 下载（det 5.0 MB / rec 16.7 MB / cls 1.05 MB）；`libppocr_demo.so` 由 `develop` 的 `ocr/android/shell/ppocr_demo/src` 用 NDK 26 编译（16.9 MB），连同 `libpaddle_light_api_shared.so`（3.7 MB）放 `jniLibs/arm64-v8a/`；`check_assets` **9/9 ready**（Round 14）。
-- [x] 重新 `assembleDebug`（带 GGUF + ONNX + PP-OCR）：Round 15（2026-12-16）`BUILD SUCCESSFUL in 30s`，`app-debug.apk` 712,671,286 B（SHA-256 `59d8be8a…`），含 GGUF/ONNX/3×`.nb`/`libppocr_demo.so`/`libpaddle_light_api_shared.so`/`libllama-jni.so`，`apksigner` 与 `zipalign -c 4` 通过；构建要点见 `docs/RUNBOOK.md` §1.1（JDK 完整性标签 / 构建目录与 .buildtmp 位置）。
+- [x] 重新 `assembleDebug`（带 GGUF + ONNX + PP-OCR）：Round 15（2026-12-16）`BUILD SUCCESSFUL in 30s`，`app-debug.apk` 712,671,286 B（SHA-256 `59d8be8a…`）；Round 23（2026-12-17）按最新源码（含 Round 17–22 提示词改动）重打 `BUILD SUCCESSFUL in 18s`，`app-debug.apk` **712,785,510 B**（SHA-256 `08af8d20…`），`apksigner` 与 `zipalign -c 4` 通过并已上传替换 Release；构建要点见 `docs/RUNBOOK.md` §1.1（JDK 完整性标签 / 构建目录与 .buildtmp 位置）。
 - [ ] 五级冒烟：Mock → 规则 → YOLO → HaS → 真模型；记录每级模型状态。（`adb` 可启动，但当前无设备连接，未执行）
 - [ ] 跑 T1–T4 各 3 次，导出一份 report.md。
 - 验收：能看到掩码图、模型加载状态、五段耗时；无原始值出站。
@@ -495,4 +496,5 @@ python scripts/verify_all.py                   # 预期 4/4
 - ONNX 转换证据（Round 13）：`sensitive_seg_best.onnx` 237.0 MB，opset 13 / IR 7，输入 `images (1,3,640,640)`，输出 `output0 (1,57,8400)` + `output1 (1,32,160,160)`；`onnx.checker` 通过、onnxruntime CPU 推理有限值通过。
 - PP-OCR 证据（Round 14）：`check_assets.py` **9/9 ready**；`PP-OCRv5_mobile_det.nb` 5,001,214 B、`PP-OCRv5_mobile_rec.nb` 16,718,470 B、`PP-LCNet_x0_25_textline_ori.nb` 1,054,222 B（Paddle-Lite-Demo `feature/paddle-x` bcebos 源）；`libppocr_demo.so` 16,889,832 B（ELF64 AArch64，`INTERP=/system/bin/linker64`，`DT_NEEDED` 含 `libpaddle_light_api_shared.so`）；`python -S -m unittest discover -s bench/tests` 32/32 OK（sandbox 下 `verify_all` 的 unittest 因 safe-delete 守卫 3/4，非代码失败）。
 - APK 重打证据（Round 15，2026-12-16）：`BUILD SUCCESSFUL in 30s`（43 tasks: 6 executed / 37 up-to-date）；`app-debug.apk` 712,671,286 B，SHA-256 `59d8be8ae94b78f637862234f895aa0e9658e308c189524329cedfbdee521d3b`，935 entries（GGUF 396,704,576 / ONNX 248,496,826 / det 5,001,214 / rec 16,718,470 / cls 1,054,222 / `libppocr_demo.so` 16,889,832 / `libpaddle_light_api_shared.so` 3,729,624 / `libllama-jni.so` 63,589,624）；`apksigner verify` 通过、`zipalign -c -v 4` 通过；`adb devices` 可运行但列表为空（无设备，未做真机冒烟）。
+- APK 重打证据（Round 23，2026-12-17，最新源码含 Round 17–22 提示词改动）：`BUILD SUCCESSFUL in 18s`（43 tasks: 6 executed / 37 up-to-date）；`app-debug.apk` **712,785,510 B**，SHA-256 `08af8d2094648a41f371b4005565e0445ba8d71a501189007ea06faa3b7b390f`，935 entries；`apksigner verify` 通过（Debug 证书 `aef88419…`）、`zipalign -c -v 4` 通过；已上传 Release `v0.1.0` 替换旧包（`--clobber`）。
 - 本地环境：`<workspace>/tools/`（JDK/SDK/NDK/CMake/Gradle/gh），不在仓库。

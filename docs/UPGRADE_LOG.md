@@ -587,3 +587,19 @@ cd "$ws\materials\src\app\PrivacyAgent"
 - 测试调整：`analyzeContentAndKnownFactsStayBounded` 的首条保留段号改为按 `KNOWN_FACTS_MAX_ITEMS` 推导（12 条保留最后 4 条 → 首条“第9段”，不再硬编码“第5段”）；其余断言都用常量，自动跟随。
 - 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 18s，47 tests，0 failure / 0 error / 0 skipped**。
 - 说明：此上限只约束 `PrivacyAgentProgram.buildPrompt()` 的用户消息；系统提示（few-shot）、orchestrator 的元素/OCR 附加段另有各自上限（也随本轮常量收紧），真机 `prompt_tokens` 回来后再校准。
+
+---
+
+## 2026-12-17 / Round 23 — 最新源码重打 debug APK 并替换 Release
+
+- 背景：Release `v0.1.0` 之前是 Round 15 的包（2026-12-16），不含 Round 17–22 的 few-shot、采样默认值、模板冻结与 4k Qwen token 预算改动；真机验收前先按当前 `main` 重打。
+- 构建（沿用 Round 15 配方：JDK `pa_build\jdk`、SDK `tools\android-sdk`、`GRADLE_USER_HOME=tools\gradle-home`、`TEMP/TMP` 与 `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir` 指向 `<workspace>\.buildtmp`）：
+  - `./gradlew :app:assembleDebug --no-daemon --console=plain` → **BUILD SUCCESSFUL in 18s**（43 tasks: 6 executed / 37 up-to-date）。
+  - `app/build/outputs/apk/debug/app-debug.apk`：**712,785,510 B**（Round 15 为 712,671,286 B），SHA-256 `08af8d2094648a41f371b4005565e0445ba8d71a501189007ea06faa3b7b390f`。
+  - 935 entries；关键资产未变：GGUF 396,704,576 / ONNX 248,496,826 / det 5,001,214 / rec 16,718,470 / cls 1,054,222 / `libppocr_demo.so` 16,889,832 / `libpaddle_light_api_shared.so` 3,729,624 / `libllama-jni.so` 63,589,624 / `libonnxruntime.so` 14,629,768 / `libsqlcipher.so` 3,625,392 / `libc++_shared.so` 1,822,720。
+  - `apksigner verify --print-certs` 通过（Android Debug 证书 `aef88419…`）；`zipalign -c -v 4` 通过。
+- 上传：`gh release upload v0.1.0 app/build/outputs/apk/debug/app-debug.apk --clobber`，耗时 2m 23s（19:14:27 → 19:16:50）；回读 Release：`app-debug.apk` 712,785,510 B，`digest=sha256:08af8d2094648a41f371b4005565e0445ba8d71a501189007ea06faa3b7b390f` 与本地一致；`privacy-demo-target-debug.apk` 812,176 B 未动。
+- 发行说明更新：新包字节数/SHA-256、含 Round 17–22 提示词稳定化（few-shot、`top_p=1.0`/`frequency_penalty=0.0`、模板冻结、4k Qwen token 预算）、47 Kotlin tests + 32 Python tests，并保留“Not yet validated on a physical device”。
+- 文档：`PROJECT_SNAPSHOT.md` 顶部摘要 / 3.1 表 / Blocker 2 / P0 清单 / 证据补 Round 23；`docs/RUNBOOK.md` §3 当前 Release 附件更新为 Round 23。
+- 未做：真机安装、五级冒烟、bench（`adb devices` 仍无设备）。
+- 下一步：连上 Android 11+ arm64 真机 → 安装本 APK + demo APK → 五级冒烟 → T01–T04 × 3 bench。

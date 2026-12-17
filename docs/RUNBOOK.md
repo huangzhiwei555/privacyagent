@@ -31,8 +31,8 @@ python scripts/android_env.py --assemble  # 完整 APK（需要 NDK）
 ```
 
 - `--compile` 使用 `-PskipNative`，跳过 CMake/NDK，适合 CI 和快速回归。
-- `--assemble` 需要 NDK + CMake 3.22.1；已在完整权限下验证 `BUILD SUCCESSFUL`。无权重时为 36.1 MB 降级包；Round 15 含权重包为 712,671,286 B（已作为 Release `v0.1.0` 的 `app-debug.apk` 附件）。
-- Round 15（2026-12-16）重打含权重 APK 成功：`BUILD SUCCESSFUL in 30s`，`app-debug.apk` 712.7 MB（SHA-256 `59d8be8a…`）。两条环境经验：
+- `--assemble` 需要 NDK + CMake 3.22.1；已在完整权限下验证 `BUILD SUCCESSFUL`。无权重时为 36.1 MB 降级包；当前 Release `v0.1.0` 的 `app-debug.apk` 是 Round 23（2026-12-17）按最新源码重打的 712,785,510 B 包（SHA-256 `08af8d20…`），含 GGUF/ONNX/PP-OCR 与 Round 17–22 提示词/采样/预算改动。
+- Round 23（2026-12-17）增量重打：`BUILD SUCCESSFUL in 18s`（43 tasks: 6 executed / 37 up-to-date），`app-debug.apk` 712.8 MB，`apksigner` 与 `zipalign -c 4` 通过并 `gh release upload --clobber` 替换。此前 Round 15 含权重包为 712,671,286 B（SHA-256 `59d8be8a…`）。两条环境经验：
   - 工作区目录若带 `Low Mandatory Label`，`tools\jdk\bin\java.exe` 会以 **Low 完整性** 运行（只能写工作区，且删目录 `AccessDenied`）。把 JDK 复制到工作区外（普通完整性）或在普通终端运行；`TEMP/TMP` 与 `JAVA_TOOL_OPTIONS=-Djava.io.tmpdir` 指到工作区内可写目录（如 `<workspace>\.buildtmp`）。
   - SDK 的 `aapt2.exe` 等原生工具同样带 Low 标签，不能写工作区外的构建目录（`stableIds.txt 数据无效(13)`）——构建目录留在工作区内即可。
 - 受限沙箱下 CMake 的 `try_compile` 可能卡住（子进程管道被限制），建议在普通终端或完整权限下运行。
