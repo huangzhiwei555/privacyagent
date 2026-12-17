@@ -9,7 +9,7 @@ import com.privacy.agent.privacy.MaskedRegion
 import com.privacy.agent.privacy.PrivacyProcessor
 
 class AgentPromptBuilder(
-    private val maxElementCount: Int = 24
+    private val maxElementCount: Int = PromptBudget.ELEMENT_MAX_COUNT
 ) {
     data class PromptFrame(
         val prompt: String,
@@ -76,7 +76,7 @@ class AgentPromptBuilder(
         appendLine("当前可交互元素（已脱敏；id 仅供阅读，动作必须使用 center 坐标）：")
         val elements = snapshot.elements
             .filter { it.isClickable || it.isEditable || it.displayText.isNotBlank() }
-            .take(maxElementCount)
+            .take(maxElementCount.coerceIn(0, PromptBudget.ELEMENT_MAX_COUNT))
         if (elements.isEmpty()) {
             appendLine("无")
             return@buildString
@@ -88,7 +88,8 @@ class AgentPromptBuilder(
                 else -> "text"
             }
             val redactedText = redactedTextForElement(element, redactedOcrResults)
-                ?.take(80)
+                ?.let { PromptBudget.singleLineClip(it, PromptBudget.ELEMENT_TEXT_MAX_CHARS) }
+                ?.takeIf { it.isNotBlank() }
                 ?: "(text not sent)"
             appendLine(
                 "- ${element.id}: role=$role, text=$redactedText, " +

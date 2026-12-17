@@ -95,7 +95,7 @@ class PrivacyContextOrchestrator(
 private fun buildLocalAutoGlmBasePrompt(
     input: PrivacyContextOrchestrator.ContextBuildInput
 ): String = buildString {
-    appendLine("Task: ${input.taskGoal.take(260)}")
+    appendLine("Task: ${PromptBudget.singleLineClip(input.taskGoal, PromptBudget.TASK_GOAL_MAX_CHARS)}")
     appendLine("Step: ${input.step}")
     appendLine("Package: ${input.snapshot.packageName.ifBlank { "unknown" }}")
     appendLine("UI summary: elements=${input.snapshot.elements.size}, ocr=${input.privacyResult.redactedOcrResults.size}")
@@ -106,7 +106,7 @@ private fun buildLocalAutoGlmBasePrompt(
     input.snapshot.elements
         .asSequence()
         .filter { it.isClickable || it.isEditable || it.displayText.isNotBlank() }
-        .take(18)
+        .take(PromptBudget.LOCAL_AUTO_GLM_ELEMENT_MAX_COUNT)
         .forEach { element ->
             val role = when {
                 element.isEditable -> "input"
@@ -114,8 +114,8 @@ private fun buildLocalAutoGlmBasePrompt(
                 else -> "text"
             }
             val text = redactedTextForElement(element, input.privacyResult.redactedOcrResults)
-                ?.replace(Regex("""\s+"""), " ")
-                ?.take(60)
+                ?.let { PromptBudget.singleLineClip(it, PromptBudget.LOCAL_AUTO_GLM_ELEMENT_TEXT_MAX_CHARS) }
+                ?.takeIf { it.isNotBlank() }
                 ?: "(text not sent)"
             val targetX = (element.bounds.centerX() * 1000f / screenWidth).toInt().coerceIn(0, 1000)
             val targetY = (element.bounds.centerY() * 1000f / screenHeight).toInt().coerceIn(0, 1000)
@@ -129,7 +129,7 @@ private fun buildLocalAutoGlmBasePrompt(
     appendLine("Privacy placeholders:")
     (input.taskBindings + input.privacyResult.primitiveRegions.associate { it.placeholder to it.category })
         .entries
-        .take(24)
+        .take(PromptBudget.PLACEHOLDER_MAX_ITEMS)
         .forEach { (placeholder, category) ->
             appendLine("- $placeholder: $category")
         }
@@ -194,7 +194,7 @@ private class TextModelContextAdapter : ModelContextAdapter {
         appendPrivacyPlaceholderSection(input)
         appendLine()
         appendLine()
-        appendRedactedOcrSection(input.privacyResult.redactedOcrResults, maxItems = 36)
+        appendRedactedOcrSection(input.privacyResult.redactedOcrResults, maxItems = PromptBudget.OCR_MAX_ITEMS)
         appendAvailabilityHints(availabilityHints)
     }
 }
@@ -227,8 +227,9 @@ private class AutoGlmContextAdapter : ModelContextAdapter {
         route: ModelRequestRoute
     ): String = buildString {
         append("任务：")
-        append(input.taskGoal)
+        append(PromptBudget.singleLineClip(input.taskGoal, PromptBudget.TASK_GOAL_MAX_CHARS))
         input.oneShotHint
+            ?.let { PromptBudget.singleLineClip(it, PromptBudget.ONESHOT_HINT_MAX_CHARS) }
             ?.takeIf { it.isNotBlank() }
             ?.let { hint ->
                 appendLine()
@@ -255,7 +256,7 @@ private fun StringBuilder.appendAutoGlmVisibleTargets(
     input.snapshot.elements
         .asSequence()
         .filter { it.isClickable || it.isEditable || it.displayText.isNotBlank() }
-        .take(14)
+        .take(PromptBudget.AUTO_GLM_ELEMENT_MAX_COUNT)
         .forEach { element ->
             val role = when {
                 element.isEditable -> "input"
@@ -263,8 +264,8 @@ private fun StringBuilder.appendAutoGlmVisibleTargets(
                 else -> "text"
             }
             val text = redactedTextForElement(element, input.privacyResult.redactedOcrResults)
-                ?.replace(Regex("""\s+"""), " ")
-                ?.take(48)
+                ?.let { PromptBudget.singleLineClip(it, PromptBudget.AUTO_GLM_ELEMENT_TEXT_MAX_CHARS) }
+                ?.takeIf { it.isNotBlank() }
                 ?: "(text not sent)"
             val targetX = (element.bounds.centerX() * 1000f / screenWidth).toInt().coerceIn(0, 1000)
             val targetY = (element.bounds.centerY() * 1000f / screenHeight).toInt().coerceIn(0, 1000)
@@ -293,15 +294,15 @@ private fun StringBuilder.appendKnownPrivacyContext(
     appendLine()
     appendLine("已知隐私上下文：")
     mergedFields.entries
-        .take(12)
+        .take(PromptBudget.KNOWN_FIELD_MAX_ITEMS)
         .forEach { (field, placeholder) ->
             appendLine("- $field=$placeholder")
         }
     if (mergedFields.isEmpty()) {
         knownFacts
-            .takeLast(6)
+            .takeLast(PromptBudget.AUTO_GLM_KNOWN_FACT_MAX_ITEMS)
             .forEach { fact ->
-                appendLine("- ${fact.take(180)}")
+                appendLine("- ${PromptBudget.singleLineClip(fact, PromptBudget.AUTO_GLM_KNOWN_FACT_MAX_CHARS)}")
             }
     }
 }
@@ -376,7 +377,7 @@ private fun StringBuilder.appendPrivacyPlaceholderSection(
     appendLine()
     appendLine("隐私占位符：")
     placeholders.entries
-        .take(24)
+        .take(PromptBudget.PLACEHOLDER_MAX_ITEMS)
         .forEach { (placeholder, category) ->
             appendLine("- $placeholder: $category")
         }
@@ -393,10 +394,10 @@ private fun StringBuilder.appendRedactedOcrSection(
     }
     redactedOcrResults
         .filter { it.text.isNotBlank() }
-        .take(maxItems)
+        .take(maxItems.coerceIn(0, PromptBudget.OCR_MAX_ITEMS))
         .forEachIndexed { index, ocr ->
             appendLine(
-                "- ocr_${index + 1}: text=${ocr.text.take(100)}, " +
+                "- ocr_${index + 1}: text=${PromptBudget.singleLineClip(ocr.text, PromptBudget.OCR_TEXT_MAX_CHARS)}, " +
                     "bounds=[${ocr.boundingBox.left.toInt()},${ocr.boundingBox.top.toInt()}," +
                     "${ocr.boundingBox.right.toInt()},${ocr.boundingBox.bottom.toInt()}], " +
                     "clickable=${ocr.isClickable}, editable=${ocr.isEditable}"

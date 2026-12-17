@@ -513,3 +513,22 @@ cd "$ws\materials\src\app\PrivacyAgent"
 - 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 21s，40 tests（原 37 + 新 3），0 failure / 0 error**。
 - 说明：已安装过旧版并保存过模型配置的设备，其 profile 里仍是旧值（0.85/0.2），需重置配置或手动改；未做自动迁移以免覆盖用户显式设置。
 - 下一步：prompt 稳定化③——模板冻结 + 历史截断上限 + prompt 字符/token 预算测试。
+
+---
+
+## 2026-12-17 / Round 19 — prompt 稳定化③：模板冻结 + 历史截断上限
+
+- 新增 `prompt/PromptBudget.kt`（纯 Kotlin，无 Android 依赖）：集中定义所有动态字段上限（任务 300 / 子任务 60 / 观察 8 行×200 / actionHints 6 项×40 / 最近步 3 条（动作 160、结果 120）/ 历史 8 条×200 / 已知内容 8 条×260 / 分析块 24×220 / 元素 24×80 / AutoGLM 14×48 / 本地 AutoGLM 18×60 / 占位符 24 / 已知字段 12 / OCR 36×100 / oneShotHint 240 等），并提供确定性 `singleLineClip`、`multilineClipLines`。
+- 新增 `prompt/PromptTemplate.kt`：冻结用户提示词骨架（`VERSION = "prompt-v2"`、各节标题、`RULES_BLOCK`），文案与顺序只在此处改；动态值统一经 `PromptBudget` 注入。
+- `context/PrivacyAgentProgram.kt`：
+  - 构造参数 `recentStepLimit` / `memoryStepLimit` 被 `coerceIn` 到 `PromptBudget.RECENT_STEPS_MAX(3)` / `HISTORY_MAX_ITEMS(8)`，传再大也不会突破；
+  - `buildPrompt()` 改为从 `PromptTemplate` + `PromptBudget` 拼接：任务/子任务/观察行/actionHints/最近步/历史/已知内容/分析页内容全部裁剪；
+  - `recordStep` 存储时即裁剪 `executionResult`(120) 与 observationSummary；`recordSubTaskResult`、`recordAnalysisResult`、`rememberPrivacyFact` 同步使用预算常量，内存历史总量有界。
+- `prompt/AgentPromptBuilder.kt` 与 `prompt/PrivacyContextOrchestrator.kt`：元素数量/文本长度、占位符、OCR、已知字段/事实、oneShotHint、任务标题等硬编码数字全部替换为 `PromptBudget` 常量，并给 OCR/已知事实加逐行裁剪。
+- 新增 `app/src/test/java/com/privacy/agent/prompt/PromptStabilityTest.kt`（4 个测试）：
+  - 节顺序/规则块/确定性：同一状态两次 `buildPrompt()` 完全相等，顺序 任务→规则→观察→已知；
+  - 超长输入裁剪：1200 字任务、30 行×1500 字的观察、20 次超长步骤记录、20 条 hint → 单行 ≤ `TASK_GOAL_MAX_CHARS+20`、总长 < 8000、最近步 = 3、历史 = 8、观察 = 8 行+hints、hint 只留前 6；
+  - ANALYZE 内容与已知内容：12 条 500 字事实只留最近 8 条且首行是第 5 段、60 个文本块只留 24 个且逐行 220 截断；
+  - `PromptBudget` 两个 helper 的边界行为。
+- 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 22s，44 tests（原 40 + 新 4），0 failure / 0 error**。
+- 说明：短输入下各节文案与旧输出一致；长输入行为变化为确定性截断。仍未做真机/真模型验证。

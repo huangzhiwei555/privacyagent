@@ -1,6 +1,8 @@
 package com.privacy.agent.context
 
 import com.privacy.agent.privacy.PlaceholderFormatter
+import com.privacy.agent.prompt.PromptBudget
+import com.privacy.agent.prompt.PromptTemplate
 
 /**
  * Privacy-aware AgentProg layer.
@@ -8,11 +10,21 @@ import com.privacy.agent.privacy.PlaceholderFormatter
  * This class owns the cloud-visible task context: task mode, current
  * observation, recent action history, compressed memory, and placeholder
  * semantics. It never stores plaintext privacy values.
+ *
+ * Prompt text is produced from the frozen [PromptTemplate] skeleton; every
+ * dynamic field is clipped through [PromptBudget] so length and ordering stay
+ * bounded for identical inputs.
  */
 class PrivacyAgentProgram(
-    private val recentStepLimit: Int = 3,
-    private val memoryStepLimit: Int = 8
+    private val recentStepLimit: Int = PromptBudget.RECENT_STEPS_MAX,
+    private val memoryStepLimit: Int = PromptBudget.HISTORY_MAX_ITEMS
 ) {
+    private val effectiveRecentLimit: Int
+        get() = recentStepLimit.coerceIn(0, PromptBudget.RECENT_STEPS_MAX)
+
+    private val effectiveMemoryLimit: Int
+        get() = memoryStepLimit.coerceIn(0, PromptBudget.HISTORY_MAX_ITEMS)
+
 
     enum class TaskMode {
         ACT,
@@ -81,20 +93,19 @@ class PrivacyAgentProgram(
 
     fun recordSubTaskResult(index: Int, total: Int, goal: String, success: Boolean, message: String? = null) {
         val status = if (success) "成功" else "失败"
-        val summary = buildString {
+        val summary = PromptBudget.singleLineClip(buildString {
             append("子任务 $index/$total $status: $goal")
             message
                 ?.takeIf { inferTaskMode(goal) != TaskMode.ANALYZE }
-                ?.replace("\n", " ")
-                ?.take(180)
+                ?.let { PromptBudget.singleLineClip(it, PromptBudget.SUBTASK_RESULT_MAX_CHARS) }
                 ?.takeIf { it.isNotBlank() }
                 ?.let {
-                append("；结果=$it")
-            }
-        }
+                    append("；结果=$it")
+                }
+        }, PromptBudget.HISTORY_LINE_MAX_CHARS)
         if (subTaskMemory.contains(summary)) return
         subTaskMemory += summary
-        while (subTaskMemory.size > memoryStepLimit) {
+        while (subTaskMemory.size > effectiveMemoryLimit) {
             subTaskMemory.removeAt(0)
         }
     }
@@ -120,73 +131,89 @@ class PrivacyAgentProgram(
         val observation = currentObservation ?: return
         recentSteps += AgentStepRecord(
             step = observation.step,
-            observationSummary = summarizeObservation(observation),
+            observationSummary = PromptBudget.singleLineClip(
+                summarizeObservation(observation),
+                PromptBudget.OBSERVATION_LINE_MAX_CHARS
+            ),
             parsedAction = compactAction(responseAction),
-            executionResult = executionResult,
+            executionResult = PromptBudget.singleLineClip(
+                executionResult,
+                PromptBudget.STEP_RESULT_MAX_CHARS
+            ),
             modelMessage = modelMessage
                 ?.let { normalizeMemoryText(it) }
                 ?.take(120)
                 ?.takeIf { it.isNotBlank() }
         )
-        if (recentSteps.size > recentStepLimit) {
+        if (recentSteps.size > effectiveRecentLimit) {
             val removed = recentSteps.removeAt(0)
             workingMemory += compressStep(removed)
-            while (workingMemory.size > memoryStepLimit) {
+            while (workingMemory.size > effectiveMemoryLimit) {
                 workingMemory.removeAt(0)
             }
         }
     }
 
     fun buildPrompt(): String = buildString {
-        appendLine("任务：$taskGoal")
+        append(PromptTemplate.HEADING_TASK)
+        appendLine(PromptBudget.singleLineClip(taskGoal, PromptBudget.TASK_GOAL_MAX_CHARS))
         appendLine()
 
-        subTaskLabel?.let {
-            appendLine("当前子任务：$it")
+        subTaskLabel?.takeIf { it.isNotBlank() }?.let {
+            append(PromptTemplate.HEADING_SUBTASK)
+            appendLine(PromptBudget.singleLineClip(it, PromptBudget.SUBTASK_LABEL_MAX_CHARS))
             appendLine()
         }
 
-        appendLine("执行规则：")
-        appendLine("- 每一步只输出一个动作。")
-        appendLine("- 如果最近一步 Launch 成功，且当前截图已进入目标应用，不要重复 Launch。")
-        appendLine("- 如果最近一步执行失败，请换一种可行方式，例如点击当前屏幕图标、返回重试，或在无法继续时 finish 说明原因。")
-        appendLine("- 不要猜测被占位符替换的隐私原文；需要输入隐私内容时只能使用占位符。")
+        appendLine(PromptTemplate.RULES_BLOCK)
         appendLine()
 
         currentObservation?.let { observation ->
-            appendLine("当前观察：")
-            observation.screenSummary
-                .lineSequence()
+            appendLine(PromptTemplate.HEADING_OBSERVATION)
+            PromptBudget.multilineClipLines(
+                observation.screenSummary,
+                PromptBudget.OBSERVATION_MAX_LINES,
+                PromptBudget.OBSERVATION_LINE_MAX_CHARS
+            ).forEach { appendLine("> $it") }
+            val hints = observation.actionHints
+                .asSequence()
+                .map { PromptBudget.singleLineClip(it, PromptBudget.ACTION_HINT_MAX_CHARS) }
                 .filter { it.isNotBlank() }
-                .take(8)
-                .forEach { appendLine("> $it") }
-            if (observation.actionHints.isNotEmpty()) {
-                appendLine("> hints=${observation.actionHints.joinToString(",")}")
+                .take(PromptBudget.ACTION_HINTS_MAX_ITEMS)
+                .toList()
+            if (hints.isNotEmpty()) {
+                appendLine("> hints=${hints.joinToString(",")}")
             }
             appendLine()
         }
 
         if (recentSteps.isNotEmpty()) {
-            appendLine("最近执行：")
-            recentSteps.takeLast(recentStepLimit).forEach { step ->
-                appendLine("> step=${step.step}: ${step.parsedAction} -> ${step.executionResult}")
+            appendLine(PromptTemplate.HEADING_RECENT_STEPS)
+            recentSteps.takeLast(effectiveRecentLimit).forEach { step ->
+                appendLine(
+                    "> step=${step.step}: " +
+                        "${PromptBudget.singleLineClip(step.parsedAction, PromptBudget.STEP_ACTION_MAX_CHARS)} -> " +
+                        PromptBudget.singleLineClip(step.executionResult, PromptBudget.STEP_RESULT_MAX_CHARS)
+                )
             }
             appendLine()
         }
 
         if (workingMemory.isNotEmpty() || subTaskMemory.isNotEmpty()) {
-            appendLine("历史摘要：")
+            appendLine(PromptTemplate.HEADING_HISTORY)
             (workingMemory + subTaskMemory)
-                .takeLast(memoryStepLimit)
-                .forEach { appendLine("> $it") }
+                .takeLast(effectiveMemoryLimit)
+                .forEach { appendLine("> ${PromptBudget.singleLineClip(it, PromptBudget.HISTORY_LINE_MAX_CHARS)}") }
             appendLine()
         }
 
-        appendLine("已知内容：")
+        appendLine(PromptTemplate.HEADING_KNOWN)
         if (privacyWorkingMemory.isNotEmpty()) {
-            privacyWorkingMemory.forEach { appendLine("> $it") }
+            privacyWorkingMemory
+                .takeLast(PromptBudget.KNOWN_FACTS_MAX_ITEMS)
+                .forEach { appendLine("> ${PromptBudget.singleLineClip(it, PromptBudget.KNOWN_FACT_MAX_CHARS)}") }
         } else {
-            appendLine("无")
+            appendLine(PromptTemplate.NONE)
         }
 
         if (taskMode == TaskMode.ANALYZE) {
@@ -195,10 +222,13 @@ class PrivacyAgentProgram(
                 ?.takeIf { it.isNotEmpty() }
                 ?.let { blocks ->
                     appendLine()
-                    appendLine("当前页内容：")
-                    blocks.forEach { (_, text) ->
-                        appendLine("> ${normalizeMemoryText(text).take(220)}")
-                    }
+                    appendLine(PromptTemplate.HEADING_PAGE_CONTENT)
+                    blocks.entries
+                        .filter { (_, text) -> text.isNotBlank() }
+                        .take(PromptBudget.ANALYZE_TEXT_BLOCKS_MAX)
+                        .forEach { (_, text) ->
+                            appendLine("> ${PromptBudget.singleLineClip(text, PromptBudget.ANALYZE_TEXT_BLOCK_MAX_CHARS)}")
+                        }
                 }
         }
     }
@@ -218,7 +248,7 @@ class PrivacyAgentProgram(
             ?.let { extractSavedContent(it) }
             ?.takeIf { it.isNotBlank() }
             ?: return
-        rememberPrivacyFact(normalized.take(260))
+        rememberPrivacyFact(normalized.take(PromptBudget.KNOWN_FACT_MAX_CHARS))
     }
 
     private fun inferTaskMode(goal: String): TaskMode {
@@ -424,7 +454,7 @@ class PrivacyAgentProgram(
     private fun rememberPrivacyFact(fact: String) {
         if (privacyWorkingMemory.contains(fact)) return
         privacyWorkingMemory += fact
-        while (privacyWorkingMemory.size > memoryStepLimit) {
+        while (privacyWorkingMemory.size > effectiveMemoryLimit) {
             privacyWorkingMemory.removeAt(0)
         }
     }
