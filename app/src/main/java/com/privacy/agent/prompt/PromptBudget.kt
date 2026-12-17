@@ -55,30 +55,12 @@ object PromptBudget {
     const val TOTAL_PROMPT_MAX_CHARS = 13000
 
     /**
-     * Estimated-token ceiling paired with [TOTAL_PROMPT_MAX_CHARS]. The
-     * saturated worst case measured in PromptStabilityTest is 12,362 chars /
-     * ~12,047 estimated tokens (2026-12-17), so this leaves a small headroom.
+     * Exact Qwen-token ceiling paired with [TOTAL_PROMPT_MAX_CHARS], counted
+     * with [QwenTokenizer] against Qwen2.5 `tokenizer.json` (cross-checked
+     * with tiktoken on the same text). Worst case = 12,105 tokens, typical
+     * = 150 tokens; this leaves ~395 tokens headroom.
      */
-    const val TOTAL_PROMPT_MAX_TOKENS_EST = 12500
-
-    /**
-     * Rough token estimate for prompt-budget planning (not tokenizer-exact):
-     * every CJK/full-width character counts as one token, other non-space
-     * characters as one quarter token. Whitespace is free.
-     */
-    fun estimateTokens(text: String): Int {
-        if (text.isEmpty()) return 0
-        var cjk = 0
-        var other = 0
-        for (ch in text) {
-            when {
-                ch.isWhitespace() -> Unit
-                ch.code >= 0x2E80 -> cjk++
-                else -> other++
-            }
-        }
-        return cjk + (other + 3) / 4
-    }
+    const val TOTAL_PROMPT_MAX_TOKENS_QWEN = 12500
 
     /** Collapses newlines/whitespace to single spaces, trims, then truncates. */
     fun singleLineClip(text: String?, maxChars: Int): String {

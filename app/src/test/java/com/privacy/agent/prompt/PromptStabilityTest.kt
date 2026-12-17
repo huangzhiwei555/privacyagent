@@ -4,9 +4,23 @@ import com.privacy.agent.context.PrivacyAgentProgram
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.File
 
 class PromptStabilityTest {
+    private val qwenTokenizer: QwenTokenizer? by lazy {
+        findQwenTokenizerFile()?.let { runCatching { QwenTokenizer.load(it) }.getOrNull() }
+    }
+
+    private fun qwenTokenizerOrSkip(): QwenTokenizer {
+        val tokenizer = qwenTokenizer
+        assumeTrue(
+            "Qwen tokenizer.json not found (put it at tools/tokenizers/qwen2.5/tokenizer.json or set PRIVACY_QWEN_TOKENIZER)",
+            tokenizer != null
+        )
+        return tokenizer!!
+    }
 
     @Test
     fun promptSectionOrderIsFrozenAndDeterministic() {
@@ -144,6 +158,7 @@ class PromptStabilityTest {
 
     @Test
     fun worstCasePromptStaysWithinTotalBudget() {
+        val tokenizer = qwenTokenizerOrSkip()
         val program = PrivacyAgentProgram(recentStepLimit = 99, memoryStepLimit = 99)
         program.startSubTask(
             goal = "分析当前界面内容" + "务".repeat(1000),
@@ -172,17 +187,17 @@ class PromptStabilityTest {
         )
 
         val prompt = program.buildPrompt()
-        println(
-            "WORST_CASE_CHARS=${prompt.length} " +
-                "WORST_CASE_TOKENS_EST=${PromptBudget.estimateTokens(prompt)}"
-        )
+        val exactTokens = tokenizer.countTokens(prompt)
+        println("WORST_CASE_CHARS=${prompt.length} WORST_CASE_TOKENS_QWEN=$exactTokens")
+        dumpSample("worst_case", prompt)
 
         assertTrue(prompt.length <= PromptBudget.TOTAL_PROMPT_MAX_CHARS)
         assertTrue(
             "worst case must stay under the total cap without hitting the guard",
             prompt.length < PromptBudget.TOTAL_PROMPT_MAX_CHARS
         )
-        assertTrue(PromptBudget.estimateTokens(prompt) <= PromptBudget.TOTAL_PROMPT_MAX_TOKENS_EST)
+        assertTrue(exactTokens <= PromptBudget.TOTAL_PROMPT_MAX_TOKENS_QWEN)
+        assertTrue("exactTokens=$exactTokens", exactTokens < PromptBudget.TOTAL_PROMPT_MAX_TOKENS_QWEN)
         assertTrue(prompt.lines().all { it.length <= PromptBudget.TASK_GOAL_MAX_CHARS + 20 })
         assertEquals(PromptBudget.RECENT_STEPS_MAX, section(prompt, PromptTemplate.HEADING_RECENT_STEPS).size)
         assertEquals(PromptBudget.HISTORY_MAX_ITEMS, section(prompt, PromptTemplate.HEADING_HISTORY).size)
@@ -192,18 +207,24 @@ class PromptStabilityTest {
     }
 
     @Test
-    fun estimateTokensCountsCjkAsOneAndOtherAsQuarter() {
-        assertEquals(0, PromptBudget.estimateTokens(""))
-        assertEquals(0, PromptBudget.estimateTokens("   \n\t"))
-        assertEquals(1, PromptBudget.estimateTokens("abcd"))
-        assertEquals(2, PromptBudget.estimateTokens("abcde"))
-        assertEquals(2, PromptBudget.estimateTokens("你好"))
-        assertEquals(1, PromptBudget.estimateTokens("a b c d"))
-        assertEquals(7, PromptBudget.estimateTokens("任务：点击按钮"))
+    fun qwenTokenizerMatchesReferenceTokenIds() {
+        val tokenizer = qwenTokenizerOrSkip()
+        assertEquals(emptyList<Int>(), tokenizer.encode(""))
+        assertEquals(listOf(5872, 197), tokenizer.encode("   \n\t"))
+        assertEquals(listOf(68644), tokenizer.encode("abcd"))
+        assertEquals(listOf(13683, 450), tokenizer.encode("abcde"))
+        assertEquals(listOf(108386), tokenizer.encode("你好"))
+        assertEquals(listOf(64, 293, 272, 294), tokenizer.encode("a b c d"))
+        assertEquals(listOf(88802, 5122, 72651, 84184), tokenizer.encode("任务：点击按钮"))
+        assertEquals(
+            listOf(67949, 104144, 28311, 29, 3019, 28, 16, 198, 29, 30643, 28, 3678, 480, 22801, 28, 17),
+            tokenizer.encode("当前观察：\n> step=1\n> hints=clickable_elements=2")
+        )
     }
 
     @Test
     fun typicalPromptStaysCompact() {
+        val tokenizer = qwenTokenizerOrSkip()
         val program = PrivacyAgentProgram()
         program.initTask("填写姓名和手机号")
         program.observe(
@@ -222,9 +243,33 @@ class PromptStabilityTest {
             )
         )
         val prompt = program.buildPrompt()
-        println("TYPICAL_CHARS=${prompt.length} TYPICAL_TOKENS_EST=${PromptBudget.estimateTokens(prompt)}")
+        val exactTokens = tokenizer.countTokens(prompt)
+        println("TYPICAL_CHARS=${prompt.length} TYPICAL_TOKENS_QWEN=$exactTokens")
+        dumpSample("typical", prompt)
         assertTrue(prompt.length < 1500)
-        assertTrue(PromptBudget.estimateTokens(prompt) < 1500)
+        assertTrue(exactTokens < 300)
+    }
+
+    private fun dumpSample(name: String, prompt: String) {
+        val dir = File("build/prompt-samples").apply { mkdirs() }
+        File(dir, "$name.txt").writeText(prompt, Charsets.UTF_8)
+    }
+
+    private fun findQwenTokenizerFile(): File? {
+        val explicit = System.getProperty("privacy.qwenTokenizer")?.takeIf { it.isNotBlank() }
+            ?: System.getenv("PRIVACY_QWEN_TOKENIZER")?.takeIf { it.isNotBlank() }
+        if (explicit != null) {
+            val file = File(explicit)
+            if (file.isFile) return file
+        }
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        repeat(12) {
+            val current = dir ?: return null
+            val candidate = File(current, "tools/tokenizers/qwen2.5/tokenizer.json")
+            if (candidate.isFile) return candidate
+            dir = current.parentFile
+        }
+        return null
     }
 
     private fun section(prompt: String, heading: String): List<String> {

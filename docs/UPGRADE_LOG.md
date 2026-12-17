@@ -549,3 +549,18 @@ cd "$ws\materials\src\app\PrivacyAgent"
 - 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 17s，47 tests（原 44 + 新 3），0 failure / 0 error**。
 - 预算口径说明：12.4k 字符 / ~12k tokens 是“每节都打满”的最坏上界；典型 ACT 提示约 300 字符量级（真机加上 OCR/元素列表后预计 1–2k 字符量级，待真机日志实测确认）。估算为启发式，非精确 tokenizer。
 - 下一步：prompt 稳定化四项完成；等真机到位做五级冒烟 + bench，并用真实 prompt_tokens 校准估算。
+
+---
+
+## 2026-12-17 / Round 21 — 估算函数换成精确 Qwen tokenizer
+
+- 新增 `prompt/QwenTokenizer.kt`（Gson 解析 HuggingFace `tokenizer.json`；NFC 归一化 → Qwen cl100k 风格 regex 预切分 → ByteLevel 编码 → 按 merges rank 做 BPE → vocab 映射 id；仅用于预算测试/工具，Android 运行时不加载）。注释说明不解释 special added tokens，决策 prompt 不含此类 token。
+- 删除 `PromptBudget.estimateTokens` 启发式公式；`TOTAL_PROMPT_MAX_TOKENS_EST(12500)` 改为 `TOTAL_PROMPT_MAX_TOKENS_QWEN = 12500`（与实测最坏 token 配套，余量 395）。
+- 新增 `scripts/fetch_qwen_tokenizer.py`：从 ModelScope / hf-mirror 下载 Qwen2.5-7B-Instruct 的 `tokenizer.json`（7,031,645 B）到 `<workspace>/tools/tokenizers/qwen2.5/tokenizer.json`（不入 git）；已在本机下载完成。
+- `PromptStabilityTest`：
+  - 新增 `qwenTokenizerMatchesReferenceTokenIds`：断言 8 个字符串的 token id 序列与 Python tiktoken（同一 Qwen vocab/merges/regex）完全一致（如 `"任务：点击按钮" → [88802, 5122, 72651, 84184]`，`"你好" → [108386]`，含空串/纯空白/英文/多行提示片段）；
+  - 最坏情况改为精确计数：**12,362 字符 / 12,105 Qwen tokens**（断言 < 13,000 chars 且 < 12,500 tokens）；典型两步 ACT：**306 字符 / 150 Qwen tokens**（断言 < 300 tokens）；测试把样本 prompt 写到 `app/build/prompt-samples/{worst_case,typical}.txt` 供交叉校验；
+  - 缺 tokenizer 文件时三个精确 token 测试用 `Assume.assumeTrue` skip，并在提示里给出放置路径/环境变量 `PRIVACY_QWEN_TOKENIZER`；
+  - 交叉验证：Python 侧用 tiktoken 按同一 vocab/merges/regex 重新构造 encoding 对 `worst_case.txt` / `typical.txt` 计数，结果 **12,105 / 150** 与 Kotlin 完全一致。
+- 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 18s，47 tests（0 failure / 0 error / 0 skipped）**。
+- 预算口径更新：最坏 12,105 tokens、典型 150 tokens（Qwen2.5 tokenizer 精确值；此前启发式 12,047/185 作废）。

@@ -14,7 +14,7 @@
 - 这是一个 Android 端云协同 GUI Agent 原型：截图/OCR/无障碍 → 端侧隐私脱敏 → 掩码图 → 模型决策 → 无障碍执行 → 逐步留证。
 - 我们已经把它从“毕设演示”推进成“可构建、可测试、可审计”的 testbed：
   - Kotlin 编译通过；**Round 15（2026-12-16）完整 debug APK 重打成功**：`app-debug.apk` **712,671,286 B（679.6 MiB）**，内置 GGUF + ONNX + PP-OCR 3×`.nb` + `libppocr_demo.so`/`libpaddle_light_api_shared.so`/`libllama-jni.so`，debug 签名 + zipalign 校验通过（旧基线 36.1 MB 为不含权重的降级包）；
-  - **47 个 Kotlin 单测 + 32 个 Python 单测全部通过**（Round 17 few-shot 4 个 + Round 18 采样默认值 3 个 + Round 19 模板冻结/截断 4 个 + Round 20 总预算 3 个）；
+  - **47 个 Kotlin 单测 + 32 个 Python 单测全部通过**（Round 17 few-shot 4 个 + Round 18 采样默认值 3 个 + Round 19 模板冻结/截断 4 个 + Round 20 总预算 3 个；Round 21 将估算改为精确 Qwen tokenizer，测试数不变）；
   - 有 bench runner、泄漏抽取审计（正则 + LLM）、画像审计、Pareto 汇总、时序分析、外部评测器接口；
   - 有 EntityStore Phase 0 和 ActionSink 执行边界。
 - **还没真机跑过**（`adb devices` 可运行但无设备连接）；**ONNX 已转换校验通过（Round 13），PP-OCR 资产已补齐（Round 14，9/9 ready），完整 APK 已重打（Round 15）**；**AndroidLab/AndroidWorld 还没接**。
@@ -122,7 +122,7 @@
 
 | 套件 | 数量 | 结果 |
 |---|---|---|
-| Kotlin JVM 单测 | 47（10 个测试类） | 0 failure / 0 error（Round 20：`-PskipNative :app:testDebugUnitTest` 47/47，BUILD SUCCESSFUL in 17s） |
+| Kotlin JVM 单测 | 47（10 个测试类） | 0 failure / 0 error（Round 21：`-PskipNative :app:testDebugUnitTest` 47/47，BUILD SUCCESSFUL in 18s；其中 3 个精确 token 测试需 `tools/tokenizers/qwen2.5/tokenizer.json`，缺失时 JUnit skip） |
 | Python 单测 | 32（7 个测试文件） | OK（`python -S -m unittest discover -s bench/tests` 32/32；sandbox 下 `verify_all` 的 unittest 因 safe-delete 批量删除守卫 3/4，非代码失败） |
 | `scripts/verify_all.py` | 4 项检查 | 4/4 passed（2026-12-14 基线）；2026-12-15 sandbox 下 3/4（unittest 被 safe-delete 守卫拦，见上） |
 
@@ -131,8 +131,8 @@ Kotlin 测试类：`ActionExecutorTest`(6)、`AutoGlmActionParserTest`(5)、`Coo
 ### 3.3 代码/工具产出
 
 - **bench**：任务集、批量 runner、可插拔评测器、泄漏审计、画像审计、Pareto、时序分析。
-- **scripts**：资产检查、资产放置/SHA manifest、ModelScope 权重下载、ONNX 转换脚本、构建环境入口、一键离线自检。
-- **Android 端**：EntityStore Phase 0、EntityStore 观察接线（默认关）、ActionSink 边界、坐标空间显式配置、文本适配器补占位符上下文、按需 mask 编码、debug 启动入口、`prompt/PromptFewShot.kt`（Round 17：AutoGLM/JSON 系统提示固定 few-shot 示例）、采样默认值中性化（Round 18：`top_p=1.0`、`frequency_penalty=0.0`，`temperature=0.0` 不变）、提示模板冻结与历史截断（Round 19：`prompt/PromptTemplate.kt` + `prompt/PromptBudget.kt`，任务 300 字、观察 8×200、最近步 3、历史 8×200、已知 8×260、分析块 24×220 等硬上限）、总预算上限（Round 20：`TOTAL_PROMPT_MAX_CHARS=13000` 安全网 + 整段最坏实测 12,362 字 / 估算 ~12,047 token，典型 306 字 / ~185 token）。
+- **scripts**：资产检查、资产放置/SHA manifest、ModelScope 权重下载、Qwen tokenizer 下载（`fetch_qwen_tokenizer.py`）、ONNX 转换脚本、构建环境入口、一键离线自检。
+- **Android 端**：EntityStore Phase 0、EntityStore 观察接线（默认关）、ActionSink 边界、坐标空间显式配置、文本适配器补占位符上下文、按需 mask 编码、debug 启动入口、`prompt/PromptFewShot.kt`（Round 17：AutoGLM/JSON 系统提示固定 few-shot 示例）、采样默认值中性化（Round 18：`top_p=1.0`、`frequency_penalty=0.0`，`temperature=0.0` 不变）、提示模板冻结与历史截断（Round 19：`prompt/PromptTemplate.kt` + `prompt/PromptBudget.kt`，任务 300 字、观察 8×200、最近步 3、历史 8×200、已知 8×260、分析块 24×220 等硬上限）、总预算上限（Round 20：`TOTAL_PROMPT_MAX_CHARS=13000` 安全网）、精确 tokenizer 计数（Round 21：`prompt/QwenTokenizer.kt` 加载 Qwen2.5 `tokenizer.json` 的 ByteLevel BPE，删除启发式 `estimateTokens`；实测最坏 12,362 字 / **12,105 Qwen tokens**，典型 306 字 / **150 tokens**，`TOTAL_PROMPT_MAX_TOKENS_QWEN=12500`，与 Python tiktoken 交叉验证一致）。
 - **文档**：RUNBOOK、UPGRADE_LOG（12 轮）、EntityStore 设计、GitHub 指南。
 - **auxiliary**：毕设论文、5 篇论文、原始毕设 zip、方向路线图/启动 PPT/升级清单。
 
@@ -464,8 +464,9 @@ git clone https://github.com/huangzhiwei555/privacyagent.git
 cd privacyagent
 python scripts/check_assets.py --warn-only     # 预期 9/9 ready（ONNX + PP-OCR 已补齐）
 python scripts/fetch_models.py                 # 补 GGUF/.pt（注意 WORKSPACE 路径问题）
+python scripts/fetch_qwen_tokenizer.py         # 补 Qwen2.5 tokenizer.json（仅精确 token 预算测试用，7 MB）
 python scripts/verify_all.py                   # 预期 4/4
-./gradlew -PskipNative :app:testDebugUnitTest --no-daemon   # 预期 47 passed
+./gradlew -PskipNative :app:testDebugUnitTest --no-daemon   # 预期 47 passed（缺 tokenizer 时 44 passed + 3 skipped）
 ```
 
 然后按 P0 执行。开始前先读 `docs/UPGRADE_LOG.md` 最后两轮和 `docs/RUNBOOK.md`。
