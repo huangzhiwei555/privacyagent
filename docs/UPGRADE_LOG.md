@@ -502,3 +502,14 @@ cd "$ws\materials\src\app\PrivacyAgent"
   - 渲染结果确定性（两次调用相等、前缀固定）；三个 system prompt 实际带入示例且 text-only 不含 AutoGLM 语法。
 - 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 25s，37 tests（原 33 + 新 4），0 failure / 0 error**。
 - 说明：本轮只加 few-shot，未改采样默认值（`top_p=0.85 / frequency_penalty=0.2` 仍待下轮）、未加 prompt 预算/截断；真机效果仍待实测。
+
+---
+
+## 2026-12-17 / Round 18 — prompt 稳定化②：采样默认值中性化
+
+- `model/ModelRequestOptions.kt`：`DEFAULT_TOP_P 0.85 → 1.0`、`DEFAULT_FREQUENCY_PENALTY 0.2 → 0.0`（`DEFAULT_TEMPERATURE = 0.0` 不变），并加注释说明贪心解码下 nucleus/频率惩罚只会引入跨供应商噪声。
+- 影响面：`ModelRequestOptions()` 默认值、`ModelConfigProfile` 默认参数、`ModelConfigRepository`/`ModelConfigActivity` 的 fallback 均引用常量，自动跟随；显式保存的 profile 数值不强制覆盖（用户自定义保留）。
+- 新增 `app/src/test/java/com/privacy/agent/model/ModelRequestOptionsTest.kt`（3 个测试）：默认 `temperature=0.0 / topP=1.0 / frequencyPenalty=0.0`；默认 profile 转换后同值；显式 profile 值（0.3/0.9/0.15）原样保留。
+- 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 21s，40 tests（原 37 + 新 3），0 failure / 0 error**。
+- 说明：已安装过旧版并保存过模型配置的设备，其 profile 里仍是旧值（0.85/0.2），需重置配置或手动改；未做自动迁移以免覆盖用户显式设置。
+- 下一步：prompt 稳定化③——模板冻结 + 历史截断上限 + prompt 字符/token 预算测试。

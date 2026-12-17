@@ -23,8 +23,14 @@ data class ModelRequestOptions(
 
         const val DEFAULT_MAX_TOKENS = 10000
         const val DEFAULT_TEMPERATURE = 0.0
-        const val DEFAULT_TOP_P = 0.85
-        const val DEFAULT_FREQUENCY_PENALTY = 0.2
+
+        // Greedy decoding must not be perturbed by nucleus sampling or a
+        // frequency penalty: with temperature 0 these only add noise across
+        // providers and make small models (e.g. GLM-Phone-9B) drift between
+        // identical steps. Keep neutral values; users can still override per
+        // profile.
+        const val DEFAULT_TOP_P = 1.0
+        const val DEFAULT_FREQUENCY_PENALTY = 0.0
         const val DEFAULT_SUPPORTS_VISION = true
         const val DEFAULT_ENABLE_AUTOGLM_PROTOCOL = false
         const val DEFAULT_COORDINATE_SPACE = "auto"
