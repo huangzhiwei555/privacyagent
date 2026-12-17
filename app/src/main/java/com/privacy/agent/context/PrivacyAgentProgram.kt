@@ -231,7 +231,7 @@ class PrivacyAgentProgram(
                         }
                 }
         }
-    }
+    }.take(PromptBudget.TOTAL_PROMPT_MAX_CHARS)
 
     fun getTaskMode(): TaskMode = taskMode
 

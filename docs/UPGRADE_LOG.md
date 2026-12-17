@@ -532,3 +532,20 @@ cd "$ws\materials\src\app\PrivacyAgent"
   - `PromptBudget` 两个 helper 的边界行为。
 - 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 22s，44 tests（原 40 + 新 4），0 failure / 0 error**。
 - 说明：短输入下各节文案与旧输出一致；长输入行为变化为确定性截断。仍未做真机/真模型验证。
+
+---
+
+## 2026-12-17 / Round 20 — prompt 稳定化④：总预算估算 + 整段上限测试
+
+- `prompt/PromptBudget.kt` 新增：
+  - `TOTAL_PROMPT_MAX_CHARS = 13000`：整段 prompt 硬上限（按各节上限全部打满再加余量取值）；
+  - `TOTAL_PROMPT_MAX_TOKENS_EST = 12500`：配套估算 token 上限；
+  - `estimateTokens(text)`：保守估算（码点 >= 0x2E80 的 CJK/全角字符按 1 token/字，其余非空白按 4 字/token，空白不计；非精确 tokenizer）。
+- `context/PrivacyAgentProgram.kt`：`buildPrompt()` 末尾 `.take(PromptBudget.TOTAL_PROMPT_MAX_CHARS)` 作为最终安全网（当前各节上限下不会触发）。
+- `PromptStabilityTest.kt` 新增 3 个测试（总 7 个）：
+  - `worstCasePromptStaysWithinTotalBudget`：所有节同时打满（任务 300、子任务、观察 8×200 + hints 6×40、最近步 3×160/120、历史 8×200、已知 8×260、分析页内容 24×220），**实测整段 12,362 字符 / 估算 12,047 tokens**，均低于 13,000 / 12,500 上限且未触发安全网；各节条数断言符合上限。
+  - `typicalPromptStaysCompact`：典型两步 ACT 任务（短观察 + 1 条步骤）**实测 306 字符 / 估算 185 tokens**。
+  - `estimateTokensCountsCjkAsOneAndOtherAsQuarter`：空串、空白、ASCII 4/5 字、中文、全角标点等边界。
+- 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 17s，47 tests（原 44 + 新 3），0 failure / 0 error**。
+- 预算口径说明：12.4k 字符 / ~12k tokens 是“每节都打满”的最坏上界；典型 ACT 提示约 300 字符量级（真机加上 OCR/元素列表后预计 1–2k 字符量级，待真机日志实测确认）。估算为启发式，非精确 tokenizer。
+- 下一步：prompt 稳定化四项完成；等真机到位做五级冒烟 + bench，并用真实 prompt_tokens 校准估算。

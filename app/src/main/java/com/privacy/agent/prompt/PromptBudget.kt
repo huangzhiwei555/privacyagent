@@ -47,6 +47,39 @@ object PromptBudget {
 
     const val ONESHOT_HINT_MAX_CHARS = 240
 
+    /**
+     * Hard cap for the whole user-message prompt. Derived from the section
+     * caps above with every section saturated plus headroom; enforced as a
+     * final safety net in PrivacyAgentProgram.buildPrompt().
+     */
+    const val TOTAL_PROMPT_MAX_CHARS = 13000
+
+    /**
+     * Estimated-token ceiling paired with [TOTAL_PROMPT_MAX_CHARS]. The
+     * saturated worst case measured in PromptStabilityTest is 12,362 chars /
+     * ~12,047 estimated tokens (2026-12-17), so this leaves a small headroom.
+     */
+    const val TOTAL_PROMPT_MAX_TOKENS_EST = 12500
+
+    /**
+     * Rough token estimate for prompt-budget planning (not tokenizer-exact):
+     * every CJK/full-width character counts as one token, other non-space
+     * characters as one quarter token. Whitespace is free.
+     */
+    fun estimateTokens(text: String): Int {
+        if (text.isEmpty()) return 0
+        var cjk = 0
+        var other = 0
+        for (ch in text) {
+            when {
+                ch.isWhitespace() -> Unit
+                ch.code >= 0x2E80 -> cjk++
+                else -> other++
+            }
+        }
+        return cjk + (other + 3) / 4
+    }
+
     /** Collapses newlines/whitespace to single spaces, trims, then truncates. */
     fun singleLineClip(text: String?, maxChars: Int): String {
         if (text.isNullOrEmpty() || maxChars <= 0) return ""
