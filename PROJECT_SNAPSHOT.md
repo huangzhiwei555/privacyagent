@@ -14,7 +14,7 @@
 - 这是一个 Android 端云协同 GUI Agent 原型：截图/OCR/无障碍 → 端侧隐私脱敏 → 掩码图 → 模型决策 → 无障碍执行 → 逐步留证。
 - 我们已经把它从“毕设演示”推进成“可构建、可测试、可审计”的 testbed：
   - Kotlin 编译通过；**Round 15（2026-12-16）完整 debug APK 重打成功**：`app-debug.apk` **712,671,286 B（679.6 MiB）**，内置 GGUF + ONNX + PP-OCR 3×`.nb` + `libppocr_demo.so`/`libpaddle_light_api_shared.so`/`libllama-jni.so`，debug 签名 + zipalign 校验通过（旧基线 36.1 MB 为不含权重的降级包）；
-  - **33 个 Kotlin 单测 + 32 个 Python 单测全部通过**；
+  - **37 个 Kotlin 单测 + 32 个 Python 单测全部通过**（Round 17 新增 4 个 few-shot 测试）；
   - 有 bench runner、泄漏抽取审计（正则 + LLM）、画像审计、Pareto 汇总、时序分析、外部评测器接口；
   - 有 EntityStore Phase 0 和 ActionSink 执行边界。
 - **还没真机跑过**（`adb devices` 可运行但无设备连接）；**ONNX 已转换校验通过（Round 13），PP-OCR 资产已补齐（Round 14，9/9 ready），完整 APK 已重打（Round 15）**；**AndroidLab/AndroidWorld 还没接**。
@@ -122,17 +122,17 @@
 
 | 套件 | 数量 | 结果 |
 |---|---|---|
-| Kotlin JVM 单测 | 33（7 个测试类） | 0 failure / 0 error |
+| Kotlin JVM 单测 | 37（8 个测试类） | 0 failure / 0 error（Round 17：`-PskipNative :app:testDebugUnitTest` 37/37，BUILD SUCCESSFUL in 25s） |
 | Python 单测 | 32（7 个测试文件） | OK（`python -S -m unittest discover -s bench/tests` 32/32；sandbox 下 `verify_all` 的 unittest 因 safe-delete 批量删除守卫 3/4，非代码失败） |
 | `scripts/verify_all.py` | 4 项检查 | 4/4 passed（2026-12-14 基线）；2026-12-15 sandbox 下 3/4（unittest 被 safe-delete 守卫拦，见上） |
 
-Kotlin 测试类：`ActionExecutorTest`(6)、`AutoGlmActionParserTest`(5)、`CoordinateMapperTest`(3)、`ModelResponseParserTest`(3)、`PrivacyDetectionEvaluatorTest`(2)、`EntityStoreTest`(10)、`PrivacyGatekeeperTest`(4)。
+Kotlin 测试类：`ActionExecutorTest`(6)、`AutoGlmActionParserTest`(5)、`CoordinateMapperTest`(3)、`ModelResponseParserTest`(3)、`PrivacyDetectionEvaluatorTest`(2)、`EntityStoreTest`(10)、`PrivacyGatekeeperTest`(4)、`PromptFewShotTest`(4)。
 
 ### 3.3 代码/工具产出
 
 - **bench**：任务集、批量 runner、可插拔评测器、泄漏审计、画像审计、Pareto、时序分析。
 - **scripts**：资产检查、资产放置/SHA manifest、ModelScope 权重下载、ONNX 转换脚本、构建环境入口、一键离线自检。
-- **Android 端**：EntityStore Phase 0、EntityStore 观察接线（默认关）、ActionSink 边界、坐标空间显式配置、文本适配器补占位符上下文、按需 mask 编码、debug 启动入口。
+- **Android 端**：EntityStore Phase 0、EntityStore 观察接线（默认关）、ActionSink 边界、坐标空间显式配置、文本适配器补占位符上下文、按需 mask 编码、debug 启动入口、`prompt/PromptFewShot.kt`（Round 17：AutoGLM/JSON 系统提示固定 few-shot 示例）。
 - **文档**：RUNBOOK、UPGRADE_LOG（12 轮）、EntityStore 设计、GitHub 指南。
 - **auxiliary**：毕设论文、5 篇论文、原始毕设 zip、方向路线图/启动 PPT/升级清单。
 
@@ -465,7 +465,7 @@ cd privacyagent
 python scripts/check_assets.py --warn-only     # 预期 9/9 ready（ONNX + PP-OCR 已补齐）
 python scripts/fetch_models.py                 # 补 GGUF/.pt（注意 WORKSPACE 路径问题）
 python scripts/verify_all.py                   # 预期 4/4
-./gradlew -PskipNative :app:testDebugUnitTest --no-daemon   # 预期 33 passed
+./gradlew -PskipNative :app:testDebugUnitTest --no-daemon   # 预期 37 passed
 ```
 
 然后按 P0 执行。开始前先读 `docs/UPGRADE_LOG.md` 最后两轮和 `docs/RUNBOOK.md`。

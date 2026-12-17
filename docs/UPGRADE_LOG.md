@@ -487,3 +487,18 @@ cd "$ws\materials\src\app\PrivacyAgent"
 - `gh release edit --notes-file` 更新发行说明：新 APK 内置 HaS-Text GGUF / HaS-Image ONNX / PP-OCRv5 det·rec·cls `.nb` / `libppocr_demo.so` / `libpaddle_light_api_shared.so`；33 Kotlin tests + 32 Python tests；注明尚未真机验证、权重/APK 不入 git。
 - 本地 APK 仍被 `.gitignore` 排除，本提交只含文档。
 - 下一步不变：真机五级冒烟 → T1–T4 × 3 bench（Release 替换项已闭环）。
+
+---
+
+## 2026-12-17 / Round 17 — prompt 稳定化①：系统提示加固定 few-shot 示例
+
+- 新增 `app/src/main/java/com/privacy/agent/prompt/PromptFewShot.kt`（纯静态常量，不插值任何实时任务/OCR/坐标/隐私值，保证每步稳定）：
+  - AutoGLM 协议 3 个示例：点击按钮（`do(action="Tap", element=[520,860])`）、填写占位符（`do(action="Type", element=[500,400], text="PHONE_1")`）、只读分析（`finish(message="...")`）；
+  - JSON 协议 3 个示例：tap / input（带占位符）/ finish，单行 JSON，与现有 schema 一致。
+- 接入 `cloud/OpenAICompatibleProvider.kt` 的 3 个 system prompt：`autoGlmSystemPrompt` 追加 `PromptFewShot.renderAutoGlm()`；`genericVisionJsonActionSystemPrompt` 与 `textOnlyJsonActionSystemPrompt` 追加 `PromptFewShot.renderJson()`。ZhipuProvider/DashScope/OpenAI 兼容/Ollama 路由都走这三个系统提示，一处改动覆盖全部决策模型路由。
+- 新增 `app/src/test/java/com/privacy/agent/prompt/PromptFewShotTest.kt`（4 个测试）：
+  - AutoGLM 示例用 `AutoGlmActionParser` 解析：tap(520,860) / input(PHONE_1, 500,400) / finish；
+  - JSON 示例用 `ModelResponseParser.parseResponse` 解析：tap(512,860) / input(PHONE_1, 480,330) / finish；
+  - 渲染结果确定性（两次调用相等、前缀固定）；三个 system prompt 实际带入示例且 text-only 不含 AutoGLM 语法。
+- 验证：`./gradlew -PskipNative :app:testDebugUnitTest --no-daemon` → **BUILD SUCCESSFUL in 25s，37 tests（原 33 + 新 4），0 failure / 0 error**。
+- 说明：本轮只加 few-shot，未改采样默认值（`top_p=0.85 / frequency_penalty=0.2` 仍待下轮）、未加 prompt 预算/截断；真机效果仍待实测。

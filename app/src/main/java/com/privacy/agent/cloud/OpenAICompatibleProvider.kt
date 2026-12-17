@@ -5,6 +5,7 @@ import android.util.Base64
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.privacy.agent.model.ModelRequestOptions
+import com.privacy.agent.prompt.PromptFewShot
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
@@ -487,7 +488,7 @@ action 只能是一行，使用以下格式之一：
 
 坐标使用 0-1000 相对坐标系。
 界面上下文中的 e1/e2/e8 等 id 只是阅读标签，不能作为 element 参数；element 必须写成 [x,y]。
-""".trimIndent()
+""".trimIndent() + "\n\n" + PromptFewShot.renderAutoGlm()
 
     private val genericVisionJsonActionSystemPrompt = """
 You are a mobile UI automation agent for Android. You will receive a privacy-masked screenshot and text context.
@@ -532,7 +533,7 @@ Decision rules:
 - Prefer visible UI evidence from the masked screenshot and provided OCR/UI context.
 - If the task is read-only or analysis-only, use finish with the answer.
 - If you cannot safely continue, use finish with a short reason.
-""".trimIndent()
+""".trimIndent() + "\n\n" + PromptFewShot.renderJson()
 
     private val textOnlyJsonActionSystemPrompt = """
 You are a mobile UI automation agent for Android. You will receive text-only observations: task goal, OCR text, UI elements, bounds, privacy placeholders, and recent actions.
@@ -578,5 +579,5 @@ Decision rules:
 - Base actions only on provided OCR/UI text and bounds.
 - Do not tap guessed locations when no bound or reliable target exists; use wait, back, launch, or finish with a reason.
 - If the task is read-only or analysis-only, use finish with the answer.
-""".trimIndent()
+""".trimIndent() + "\n\n" + PromptFewShot.renderJson()
 }
