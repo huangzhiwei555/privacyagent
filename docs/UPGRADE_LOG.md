@@ -629,3 +629,18 @@ cd "$ws\materials\src\app\PrivacyAgent"
   - §2.6 对比表扩为 6 行（SecureGate / FKL / PPFedIT / GAM+LPP / SHE-LoRA / NTK）；§3 英文草稿新增 “Protecting less, but protecting the right part.” 一段；§4 待补新增原文核对项；参考文献增 [7][8][9]。
 - `PROJECT_SNAPSHOT.md` §3.3 文档与 §10 P3 清单同步；桌面 `PROJECT_SNAPSHOT.md` 重新复制保持一致。
 - 注：仅文档，不改代码/资产；47 Kotlin + 32 Python 单测状态不变。
+
+---
+
+## 2026-12-20 / Round 26 — 按原文 PDF 核对 P3 两个待补数字（SHE-LoRA / GAM+LPP）
+
+- 核对方式：下载 arXiv:2505.21051v2 PDF（33 页，ICLR 2026 版）与 ACL Anthology `2026.acl-long.1851.pdf`（15 页）逐页提取文本查关键词；另查 arXiv v1 摘要页。
+- **SHE-LoRA 开销口径（结论：用 99.71% / 99.87%）**：
+  - v2（ICLR 2026）摘要 / §1 / §4.3 / §5 一致：相对 HE 基线通信开销 **-99.71%**、加密耗时 **-99.87%**（上限值，OpenLLaMA-3B）；§4.3 给出区间：通信 OpenLLaMA-3B 99.71%~98.18%、BERT-Large 98.78%~98.18%；加密耗时 OpenLLaMA-3B 99.87%~98.10%、BERT-Large 99.81%~99.31%（对比全量 HE Baseline 与 MaskCrypt）。
+  - 94.901% / 99.829% 来自 **arXiv v1（2025-05-27）旧摘要**，已被 v2 取代，弃用。
+- **SHE-LoRA 的 0.125% / 0.3‰ 与 batch-size**：
+  - Table 1：四档设备预算，最弱档 γ=0.125%（LLaMA；BERT 0.4%）；§4.4：最弱预算下 DAGER 全部设置完全失败（scores=0），继续降 γ 到 **<0.3‰ 才开始部分得手**（只消耗一个密文包）；「batch size 大于 8 时即使只加密 0.3‰ 也完全失败」；B=1 用 γ=0.3‰（Fig. 9）。
+  - Table 2（OpenLLaMA-3B，r=256，B=4/8/16）：SHE-LoRA SST-2 R-1/R-2 = 0.72/0.12、0.98/0.14、0/0；Rotten Tomatoes 全 0；MaskCrypt SST-2 = 89.16/87.93、61.49/61.49、10.91/6.79。即原文的「B≥8 重建为 0」应精确为「γ=0.125% + B=16 为 0 / B=8 接近 0（0.98/0.14）」，原文概括为 scores=0。
+  - 同时核实：MMLU 28.2 vs Flex-LoRA 27.4（Table 7）；视觉五任务 r=8 91.73% vs 91.84%、r=16 91.94%（Table 9）；7 种 MIA，γ=1‰ 平均 FPR@95 90.27% / TPR@5 14.57%（接近 base 95.44% / 7.16%），原文称 AUROC 较 Vanilla LoRA 降 20.9%–30.9%、近随机猜测。
+- **GAM+LPP 显存数**：ACL PDF Table 3（LLaMA 3.2-3B 本地峰值）FedAvg 39.1 GB、FFA LoRA 19.1、FedMeZO 7.8、FedZO 7.6、FedKSeed 7.8、DeComFL 7.7、Ours 7.9 GB → 「39.1 → 7.9 GB」属实。
+- 更新 `docs/P3_RELATED_WORK.md` §2.4 / §2.5 评测数字与来源、§3 英文草稿（改为 0.125% 预算 + 0–1 ROUGE + 99.71%/99.87%）、§4 待补勾掉两条并注明核对结果；仅文档改动，测试状态不变。
