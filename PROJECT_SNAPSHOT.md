@@ -134,7 +134,7 @@ Kotlin 测试类：`ActionExecutorTest`(6)、`AutoGlmActionParserTest`(5)、`Coo
 - **bench**：任务集、批量 runner、可插拔评测器、泄漏审计、画像审计、Pareto、时序分析。
 - **scripts**：资产检查、资产放置/SHA manifest、ModelScope 权重下载、Qwen tokenizer 下载（`fetch_qwen_tokenizer.py`）、ONNX 转换脚本、构建环境入口、一键离线自检。
 - **Android 端**：EntityStore Phase 0、EntityStore 观察接线（默认关）、ActionSink 边界、坐标空间显式配置、文本适配器补占位符上下文、按需 mask 编码、debug 启动入口、`prompt/PromptFewShot.kt`（Round 17：AutoGLM/JSON 系统提示固定 few-shot 示例）、采样默认值中性化（Round 18：`top_p=1.0`、`frequency_penalty=0.0`，`temperature=0.0` 不变）、提示模板冻结与历史截断（Round 19：`prompt/PromptTemplate.kt` + `prompt/PromptBudget.kt`）、总预算上限与精确 tokenizer 计数（Round 20/21：`prompt/QwenTokenizer.kt` 加载 Qwen2.5 `tokenizer.json` 的 ByteLevel BPE，删除启发式 `estimateTokens`）、按 Qwen token 下调到 4k 档（Round 22：任务 160 字、观察 5×120、最近步 3×90/70、历史 4×120、已知 4×150、分析块 7×120、OCR 20×80、元素 16×60；实测最坏 **3,592 字 / 3,419 Qwen tokens**，典型 306 字 / **150 tokens**，`TOTAL_PROMPT_MAX_CHARS=4500`、`TOTAL_PROMPT_MAX_TOKENS_QWEN=4096`，与 Python tiktoken 交叉验证一致）。
-- **文档**：RUNBOOK、UPGRADE_LOG（12 轮）、EntityStore 设计、GitHub 指南。
+- **文档**：RUNBOOK、UPGRADE_LOG、EntityStore 设计、P3 Related Work（`docs/P3_RELATED_WORK.md`，已纳入 SecureGate ACL 2026、FKL TMC 2026）、GitHub 指南。
 - **auxiliary**：毕设论文、5 篇论文、原始毕设 zip、方向路线图/启动 PPT/升级清单。
 
 ### 3.4 已下载的权重（本地，未入库）
@@ -437,6 +437,7 @@ python bench/pareto.py --results ...
 
 - [ ] EntityStore Phase 0 双写 + prompt 集成 + debug 开关。
 - [ ] NTK v1：能力菜单（compare/rank/validate/format）+ 本地 gatekeeper + 轨迹级预算。
+- [ ] Related Work 草稿：`docs/P3_RELATED_WORK.md`（已纳入 SecureGate ACL 2026 双 LoRA 门控披露、FKL TMC 2026 联邦知识学习；含英文段落草稿）。
 - [ ] 与无保护 / Anonymization-Enhanced / DualTAP 对比 Pareto。
 - 验收：隐私-效用曲线 + 攻击结果。
 

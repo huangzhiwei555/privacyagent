@@ -603,3 +603,16 @@ cd "$ws\materials\src\app\PrivacyAgent"
 - 文档：`PROJECT_SNAPSHOT.md` 顶部摘要 / 3.1 表 / Blocker 2 / P0 清单 / 证据补 Round 23；`docs/RUNBOOK.md` §3 当前 Release 附件更新为 Round 23。
 - 未做：真机安装、五级冒烟、bench（`adb devices` 仍无设备）。
 - 下一步：连上 Android 11+ arm64 真机 → 安装本 APK + demo APK → 五级冒烟 → T01–T04 × 3 bench。
+
+---
+
+## 2026-12-20 / Round 24 — P3 Related Work 初稿（纳入 SecureGate / FKL）
+
+- 新增 `docs/P3_RELATED_WORK.md`（P3「机制」/ NTK 的 Related Work 草稿）：
+  - §1 现有基线（Anonymization-Enhanced、DualTAP、PriMobiBench、CORE、GUIGuard，标题级待精读）；
+  - §2.1 **SecureGate（ACL 2026, pp. 42593–42610）**：原始/脱敏双视图训练两个 LoRA（revealing 留本地、secure 参与联邦聚合）+ 授权令牌门控；与 NTK 的同/异（保护对象、披露单位、是否有轨迹级预算）；
+  - §2.2 **FKL（IEEE TMC 2026, 25(8):12653–12669）**：不换参数、按任务交换知识片段；与 NTK 的差异（跨机构协作 vs 单机端侧能力查询）；
+  - §2.3 对比表 + §3 可直接改写的英文 Related Work 段落 + §4 待补引用 + 参考文献；
+  - 记录 SecureGate 原文提示的边界：脱敏可能漏检、门控不能替代鉴权/审计——对应我们的 ASR/AIA 审计。
+- `PROJECT_SNAPSHOT.md` 文档清单与 P3 清单加入该文档指针。
+- 注：仅文档，不改代码；47 Kotlin + 32 Python 单测状态不变。
