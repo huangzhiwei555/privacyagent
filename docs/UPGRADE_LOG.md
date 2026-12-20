@@ -616,3 +616,16 @@ cd "$ws\materials\src\app\PrivacyAgent"
   - 记录 SecureGate 原文提示的边界：脱敏可能漏检、门控不能替代鉴权/审计——对应我们的 ASR/AIA 审计。
 - `PROJECT_SNAPSHOT.md` 文档清单与 P3 清单加入该文档指针。
 - 注：仅文档，不改代码；47 Kotlin + 32 Python 单测状态不变。
+
+---
+
+## 2026-12-20 / Round 25 — P3 Related Work 增补三篇隐私联邦微调（PPFedIT / GAM+LPP / SHE-LoRA）
+
+- 来源：Edge Intelligence Learning 公众号 2026-12-20 转发的三篇论文解读（PPFedIT 公众号页可读；GAM+LPP、SHE-LoRA 公众号页被访问验证拦截，改用 ACL Anthology / arXiv / ACM DL 原文摘要核对）。
+- `docs/P3_RELATED_WORK.md` 增补：
+  - **§2.3 PPFedIT（ACM TIST 2026, 17(5), Article 106, DOI 10.1145/3806196）**：少样本本地示例下的隐私保护联邦指令微调；合成数据生成 → 参数隔离训练 → 本地混合后再上传；三个开源数据集平均性能 +8.4%、数据提取攻击风险约 -20%；隐私靠经验提取攻击评测。与 NTK：训练层 vs 推理层/单机不训练，借其「合成扩增不天然安全、需筛选隔离与攻击式审计」论点。
+  - **§2.4 GAM+LPP（ACL 2026 Long, pp. 39861–39875）**：零阶（前向）梯度联邦微调 LLM，本地个性化扰动（LPP）+ 全局自适应动量（GAM）应对数据异构；OPT-1.3B / LLaMA-3.2-3B 等；LLaMA-3.2-3B 峰值显存 39.1→7.9 GB（二手摘要值，待核原文）。无独立隐私机制（数据不上传 ≠ 更新不泄漏）。
+  - **§2.5 SHE-LoRA（ICLR 2026, arXiv:2505.21051）**：Wanda 列敏感度（$\Omega(W_{ij})=|W_{ij}|\cdot\lVert x_j\rVert_2$）→ OPE 隐藏后协商全局加密列 → 列交换聚类明文/密文 → 列感知聚合 + SVD 重参数化；vs HE 基线通信 -99.71%、加密耗时 -99.87%；DAGER 在 B≥8 重建为 0（加密比例可低至 0.125%）；7 种 MIA 近随机；效用对齐 Flex-LoRA（MMLU 28.2 vs 27.4）。边界：半诚实服务器、共享 HE 密钥、共谋/投毒不在范围。与 NTK：同属「选择性保护最敏感一小部分」原则，但密码学保护 vs 推理期类型化能力披露。
+  - §2.6 对比表扩为 6 行（SecureGate / FKL / PPFedIT / GAM+LPP / SHE-LoRA / NTK）；§3 英文草稿新增 “Protecting less, but protecting the right part.” 一段；§4 待补新增原文核对项；参考文献增 [7][8][9]。
+- `PROJECT_SNAPSHOT.md` §3.3 文档与 §10 P3 清单同步；桌面 `PROJECT_SNAPSHOT.md` 重新复制保持一致。
+- 注：仅文档，不改代码/资产；47 Kotlin + 32 Python 单测状态不变。
